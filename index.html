@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cyberwitch Groovebox</title>
+  <meta name="description" content="A browser groovebox for the Launchpad Mini: slowed amen and dark synth bass.">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
   <header>
     <h1>Cyberwitch Groovebox</h1>
-    <p class="version">v0.0 · latency test</p>
+    <p class="version">v0.1</p>
   </header>
 
   <main>
@@ -20,25 +21,34 @@
     </section>
 
     <section class="panel">
+      <div class="transport">
+        <div><span class="big" id="bpm">80</span><span class="unit">BPM</span></div>
+        <div><span class="big" id="position">—</span><span class="unit">bar.beat</span></div>
+        <div><span class="big small" id="mode">Slice</span><span class="unit">mode</span></div>
+        <div><span class="big small" id="loop">off</span><span class="unit">loop</span></div>
+      </div>
+
       <dl class="status">
         <dt>Launchpad</dt><dd id="status-midi">Press Start to connect</dd>
-        <dt>Audio</dt><dd id="status-audio">Not started</dd>
         <dt>Amen</dt><dd id="status-amen">Not loaded</dd>
-        <dt>Last press</dt><dd id="status-last">—</dd>
-        <dt>Average</dt><dd id="status-avg">—</dd>
+        <dt>Latency</dt><dd id="status-latency">—</dd>
       </dl>
 
       <div class="help">
-        <h2>Try it</h2>
+        <h2>Play</h2>
         <ul>
-          <li><span class="swatch drums"></span><b>Drums</b> (bottom-left): amen slices 1–16, bottom-left pad first.</li>
-          <li><span class="swatch bass"></span><b>Bass</b> (bottom-right), <span class="swatch atmos"></span><b>Atmos</b> (top-left), <b>Lead</b> (top-right): test notes in A minor.</li>
-          <li>Keyboard: <kbd>1</kbd>–<kbd>8</kbd>, <kbd>Q</kbd>–<kbd>I</kbd>, <kbd>A</kbd>–<kbd>K</kbd>, <kbd>Z</kbd>–<kbd>,</kbd> play the bottom half of the grid.</li>
+          <li><span class="swatch loops"></span><b>Loops</b>: top row of the drums. Press one to start it on the next bar; press it again to stop. Starts the clock if it's stopped.</li>
+          <li><span class="swatch drums"></span><b>Hits</b>: the 12 drum pads below. These are the 12 hits of amen bar 1, for finger drumming over the loop.</li>
+          <li><span class="swatch bass"></span><b>Bass</b>: A minor, lowest note bottom-left. Brighter pads are the A notes. Hold one pad and press another to glide.</li>
+          <li><b>Round buttons:</b> ▶ play/stop · − / + tempo (60–140) · T slice/tape mode.</li>
         </ul>
-        <h2>What we're testing</h2>
-        <p>Can you finger-drum the amen slices in time, or does it feel late?
-          The numbers above are what the browser can see. They leave out USB time and your
-          speakers, so <b>your ears are the real test</b>.</p>
+        <h2>Slice or tape?</h2>
+        <p><b>Slice</b> keeps every hit at its original pitch and spaces them out to the tempo.
+          <b>Tape</b> slows the whole break down like a record, pitching it lower. Changes land on the next bar.</p>
+        <h2>Keyboard</h2>
+        <p><kbd>1</kbd>–<kbd>8</kbd>, <kbd>Q</kbd>–<kbd>I</kbd>, <kbd>A</kbd>–<kbd>K</kbd>, <kbd>Z</kbd>–<kbd>,</kbd> are the bottom half of the grid.
+          <kbd>Space</kbd> play/stop, <kbd>↑</kbd>/<kbd>↓</kbd> tempo, <kbd>Enter</kbd> slice/tape.</p>
+        <p class="note">Needs Chrome or Chromium for the Launchpad (Web MIDI). Use wired speakers or headphones: Bluetooth adds too much delay.</p>
       </div>
     </section>
   </main>

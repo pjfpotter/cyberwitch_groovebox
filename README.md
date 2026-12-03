@@ -3,8 +3,10 @@
 A browser groovebox for the Novation Launchpad Mini (MK2): dark 80s synths over
 a slowed amen break. See [PLAN.md](PLAN.md) for the roadmap.
 
-**Current version: v0.0 — latency test.** Pads make sounds and light up; the
-bottom-left quadrant plays amen slices.
+**Current version: v0.1.** Drums (amen loops that start on the bar, plus
+12 finger-drumming hits) and a gliding synth bass in A minor, with play/stop,
+tempo (60–140 BPM) and slice/tape mode. Atmos and lead arrive in v0.2/v0.3.
+The page explains the controls; it also works with mouse and keyboard.
 
 ## Running it
 
@@ -35,6 +37,8 @@ Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
 
 ## Files
 
-- `index.html`, `style.css`, `js/` — the app (plain JS, no build step)
+- `index.html`, `style.css` — the page
+- `js/main.js` — layout, controls, LEDs; `js/audio.js` — amen + bass sound;
+  `js/clock.js` — tempo clock; `js/launchpad.js` — Launchpad MIDI protocol
 - `samples/amen.wav` — the amen break (4 bars, ~135 BPM)
 - `samples/amen.mid` — slice map for the break (45 slices)

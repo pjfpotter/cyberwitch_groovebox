@@ -11,7 +11,7 @@
   --pad-edge: #3a3742;
   --drums: hsl(0 95% 30%);
   --bass: hsl(120 95% 30%);
-  --atmos: hsl(25 95% 30%);
+  --loops: hsl(25 95% 40%);
   color-scheme: dark;
 }
 
@@ -104,6 +104,24 @@ main {
 
 .device button.held { outline: 2px solid var(--ink); outline-offset: -2px; }
 
+/* Text on pads: loop names, hit numbers, note names */
+.pad span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(7px, 1.4vw, 11px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 0.55);
+  pointer-events: none;
+}
+.pad[data-level="3"] span { color: rgb(0 0 0 / 0.7); }
+
+/* Atmos + lead aren't built yet */
+.pad[data-quadrant="atmos"], .pad[data-quadrant="lead"] { opacity: 0.45; cursor: default; }
+
 /* Thin gaps between quadrants, like the real device's centre cross */
 .pad[data-quadrant="drums"], .pad[data-quadrant="atmos"] { margin-right: 4%; }
 .pad[data-quadrant="bass"], .pad[data-quadrant="lead"] { margin-left: 4%; }
@@ -129,6 +147,35 @@ main {
 .started .start { display: none; }
 
 /* ---- Status panel ---- */
+
+.transport {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.transport > div {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  min-width: 0;
+}
+.transport .big {
+  font-size: 1.8rem;
+  line-height: 1.2;
+  color: var(--accent);
+  text-shadow: 0 0 10px rgb(217 79 255 / 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.transport .big.small { font-size: 1.15rem; line-height: 2.1; }
+.transport .unit { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+@media (max-width: 520px) { .transport { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.help .note { margin-top: 1rem; font-size: 0.85rem; }
 
 .panel {
   background: var(--panel);
@@ -170,7 +217,7 @@ main {
 }
 .swatch.drums { background: var(--drums); }
 .swatch.bass { background: var(--bass); }
-.swatch.atmos { background: var(--atmos); }
+.swatch.loops { background: var(--loops); }
 
 kbd {
   font: inherit;

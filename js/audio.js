@@ -1,17 +1,14 @@
-// Audio engine: master bus, the amen break (slices + bar loops) and the bass synth.
+// Audio engine: master bus, the amen break (bar loops + hits) and the bass synth.
+// The break always plays "tape style": slower tempo = slower and lower, like a record.
 
-// ---- Amen slice map ---------------------------------------------------------
-// From samples/amen.mid: a slice map of 45 notes (36–80) over 16 beats = the
-// 4-bar break. Values are slice start points in MIDI ticks (96 per beat).
-// samples/amen.wav is exactly those 16 beats (~7.1 s, ~135 BPM).
-const SLICE_TICKS = [
-  0, 46, 97, 148, 169, 197, 220, 242, 270, 288, 340, 364, 388, 436, 485, 535,
-  556, 583, 604, 629, 656, 676, 727, 752, 773, 822, 870, 919, 943, 966, 990,
-  1011, 1061, 1107, 1157, 1182, 1203, 1229, 1249, 1300, 1324, 1346, 1370, 1392, 1487,
-];
-const TICKS_PER_BEAT = 96;
-const TICKS_PER_BAR = TICKS_PER_BEAT * 4;
-const TOTAL_TICKS = TICKS_PER_BAR * 4;
+// ---- Amen timing ------------------------------------------------------------
+// Measured from samples/amen.wav (transient detection), in seconds.
+// The break is 4 bars and ends at 6.957 s; the rest of the file is silence.
+// The drummer speeds up slightly, so bars are 1.76 s down to 1.72 s long.
+const BAR_STARTS = [0, 1.7595, 3.5054, 5.2347];
+const BREAK_END = 6.957;
+// Start of each of the 12 hits in bar 1 (16th steps 0,2,4,6,7,8,9,10,11,12,14,15).
+const HITS = [0, 0.2177, 0.4416, 0.6681, 0.7947, 0.8844, 0.9935, 1.1142, 1.2212, 1.3110, 1.5363, 1.6497];
 const FADE = 0.004; // seconds — short fades at cuts to avoid clicks
 
 // Freeze a parameter at its current value from time t, so new ramps start smoothly.
@@ -38,7 +35,6 @@ export class Engine {
     this.master.connect(comp).connect(this.ctx.destination);
 
     this.amen = null;
-    this.slices = [];
     this.voices = { hits: null, loop: null }; // one voice per choke group
     this.loopSources = new Set();
     this.bass = new Bass(this.ctx, this.master);
@@ -56,16 +52,11 @@ export class Engine {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     this.amen = await this.ctx.decodeAudioData(await res.arrayBuffer());
-    const secPerTick = this.amen.duration / TOTAL_TICKS;
-    this.slices = SLICE_TICKS.map((tick, i) => {
-      const end = i + 1 < SLICE_TICKS.length ? SLICE_TICKS[i + 1] : TOTAL_TICKS;
-      return { tick, offset: tick * secPerTick, duration: (end - tick) * secPerTick };
-    });
   }
 
-  // The break's original tempo, worked out from the file length (~135 BPM).
+  // The break's original average tempo (~138 BPM).
   get amenBpm() {
-    return this.amen ? (16 * 60) / this.amen.duration : 135;
+    return (16 * 60) / BREAK_END;
   }
 
   // Start a chunk of the amen buffer at `when`, cutting off whatever else is
@@ -99,32 +90,23 @@ export class Engine {
     return src;
   }
 
-  // Finger-drummed hit. `rate` < 1 pitches it down (tape mode).
-  playSlice(index, rate = 1) {
-    const s = this.slices[index];
-    if (!s) return;
-    this._play('hits', s.offset, s.duration, this.ctx.currentTime, rate);
+  // Finger-drummed hit from bar 1, pitched to match the loops at this tempo.
+  playHit(index, bpm) {
+    if (!this.amen || index >= HITS.length) return;
+    const start = HITS[index];
+    const end = index + 1 < HITS.length ? HITS[index + 1] : BAR_STARTS[1];
+    this._play('hits', start, end - start, this.ctx.currentTime, bpm / this.amenBpm);
   }
 
-  // Schedule one bar (0–3) of the break to start at `when`, stretched to `bpm`.
-  //   Slice mode: each hit keeps its pitch and is placed at the new tempo.
-  //   Tape mode: the whole bar plays slower/faster, so pitch follows tempo.
-  playLoopBar(bar, when, bpm, tape) {
+  // Schedule one bar (0–3) of the break at `when`, stretched to last exactly
+  // one bar at `bpm`. Each bar is stretched separately, so the drummer's
+  // tempo drift disappears and the loop stays locked to the clock.
+  playLoopBar(bar, when, bpm) {
     if (!this.amen) return;
-    const secPerTick = 60 / bpm / TICKS_PER_BEAT;
-    const barStart = bar * TICKS_PER_BAR;
-
-    if (tape) {
-      const rate = bpm / this.amenBpm;
-      const offset = this.amen.duration * (bar / 4);
-      this.loopSources.add(this._play('loop', offset, this.amen.duration / 4, when, rate));
-      return;
-    }
-    for (const s of this.slices) {
-      if (s.tick < barStart || s.tick >= barStart + TICKS_PER_BAR) continue;
-      const t = when + (s.tick - barStart) * secPerTick;
-      this.loopSources.add(this._play('loop', s.offset, s.duration, t, 1));
-    }
+    const start = BAR_STARTS[bar];
+    const end = bar + 1 < BAR_STARTS.length ? BAR_STARTS[bar + 1] : BREAK_END;
+    const rate = (end - start) / (240 / bpm);
+    this.loopSources.add(this._play('loop', start, end - start, when, rate));
   }
 
   stopLoops() {

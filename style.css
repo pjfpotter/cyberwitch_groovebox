@@ -150,7 +150,7 @@ main {
 
 .transport {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
@@ -173,7 +173,7 @@ main {
 }
 .transport .big.small { font-size: 1.15rem; line-height: 2.1; }
 .transport .unit { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
-@media (max-width: 520px) { .transport { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 
 .help .note { margin-top: 1rem; font-size: 0.85rem; }
 

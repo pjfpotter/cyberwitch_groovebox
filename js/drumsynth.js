@@ -1,6 +1,6 @@
-// Synthesised 80s-style drum kit, plus two reverbs:
-//   gated — short, dense, chopped off: the big 80s snare
-//   hall  — long and dark, for space (also for atmos/lead later)
+// Synthesised 80s-style drum kit with its own gated reverb (short, dense,
+// chopped off: the big 80s snare). The long hall reverb is shared and
+// lives in the Engine (fx.js).
 
 function noiseBuffer(ctx, seconds) {
   const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
@@ -10,7 +10,7 @@ function noiseBuffer(ctx, seconds) {
 }
 
 // Stereo impulse response: noise shaped by env(t in seconds) → gain.
-function impulse(ctx, seconds, env) {
+export function impulse(ctx, seconds, env) {
   const len = Math.round(ctx.sampleRate * seconds);
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
@@ -21,7 +21,7 @@ function impulse(ctx, seconds, env) {
 }
 
 export class DrumSynth {
-  constructor(ctx, out) {
+  constructor(ctx, out, hall) {
     this.ctx = ctx;
     this.noise = noiseBuffer(ctx, 1);
     this.openHat = null;
@@ -37,15 +37,7 @@ export class DrumSynth {
     gatedOut.gain.value = 0.35;
     this.gated.connect(gatedOut).connect(this.bus);
 
-    // Hall: 2.8 s exponential tail, darkened.
-    this.hall = ctx.createConvolver();
-    this.hall.buffer = impulse(ctx, 2.8, (t) => Math.exp(-t * 2.2));
-    const hallTone = ctx.createBiquadFilter();
-    hallTone.type = 'lowpass';
-    hallTone.frequency.value = 3500;
-    const hallOut = ctx.createGain();
-    hallOut.gain.value = 0.25;
-    this.hall.connect(hallTone).connect(hallOut).connect(this.bus);
+    this.hall = hall; // shared hall reverb input
   }
 
   // ---- building blocks ----

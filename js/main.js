@@ -2,22 +2,31 @@ import { Engine } from './audio.js';
 import { Clock } from './clock.js';
 import { Launchpad, COLOR, buttonKey } from './launchpad.js';
 import { DRUM_BANKS, patternBars } from './patterns.js';
+import { ATMOS_PADS } from './atmos.js';
 
 // ---- Layout -----------------------------------------------------------------
 // Quadrants (rows 0–3 are the top half, cols 0–3 the left half):
-//   Atmos | Lead      (not built yet: v0.2 / v0.3)
+//   Atmos | Lead      (lead: v0.3)
 //   Drums | Bass
 //
+// Atmos: top 8 pads = chords (one at a time), bottom 8 = layers (stack freely).
+//   Press = on (and sweeps open while held). Tap a playing pad = off.
+//   Bass and atmos pads both brighten the longer they're held.
 // Drums: 16 loop pads per bank (js/patterns.js); round button 4 flips AMEN / MACHINE.
 // Bass: 16 notes of the scale, bottom-left lowest.
-// Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +.
+// Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +, 4 drum bank.
+// Side buttons: A atmos LFO, B atmos all off, G bass LFO (LFOs: off → slow → fast).
 
 const quadrantOf = (row, col) => (row < 4 ? (col < 4 ? 'atmos' : 'lead') : (col < 4 ? 'drums' : 'bass'));
 
 // Within a 4x4 quadrant, pad 0 is bottom-left, counting left-to-right then upward (MPC-style).
 const padIndex = (row, col) => (3 - (row % 4)) * 4 + (col % 4);
 
-// Drum pads are numbered in reading order: top-left of the quadrant is 0.
+// Drum and atmos pads are numbered in reading order: top-left of the quadrant is 0.
+const atmosIndex = (row, col) => row * 4 + col;
+const TAP = 300; // ms: a press shorter than this on a playing atmos pad turns it off
+
+const SIDE = { atmosLfo: 0, atmosOff: 1, bassLfo: 6 };
 // Patterns have a global id: bank * 16 + pad.
 const drumId = (row, col) => state.bank * 16 + (row - 4) * 4 + col;
 const patternAt = (id) => (id === null || id === undefined ? null : DRUM_BANKS[id >> 4]?.pads[id & 15] ?? null);
@@ -63,6 +72,12 @@ const state = {
     startBar: 0,
   },
   held: new Set(),     // buttonKeys currently held (Launchpad, mouse or keyboard)
+  atmos: {
+    chord: null,         // index into ATMOS_PADS, or null
+    layers: new Set(),   // indexes into ATMOS_PADS
+    press: new Map(),    // pad index → { at, wasOn } for the press in progress
+  },
+  lfo: { atmos: 0, bass: 0 }, // 0 off, 1 slow, 2 fast
 };
 
 let engine = null;
@@ -102,9 +117,23 @@ function ledFor(b) {
       default: return COLOR.off;
     }
   }
-  if (b.type === 'side') return COLOR.off;
+  if (b.type === 'side') {
+    const lfoLed = (mode, dim, bright) => [COLOR.off, dim, bright][mode];
+    if (b.row === SIDE.atmosLfo) return lfoLed(state.lfo.atmos, COLOR.amberDim, COLOR.amber);
+    if (b.row === SIDE.atmosOff) return atmosAnyOn() ? COLOR.redDim : COLOR.off;
+    if (b.row === SIDE.bassLfo) return lfoLed(state.lfo.bass, COLOR.greenDim, COLOR.green);
+    return COLOR.off;
+  }
 
   const q = quadrantOf(b.row, b.col);
+  if (q === 'atmos') {
+    // Chords amber, layers red. Bright = on, yellow = being held.
+    const i = atmosIndex(b.row, b.col);
+    const isChord = !!ATMOS_PADS[i].chord;
+    if (held) return COLOR.yellow;
+    if (atmosPadOn(i)) return isChord ? COLOR.amber : COLOR.red;
+    return isChord ? COLOR.amberDim : COLOR.redDim;
+  }
   if (q === 'drums') {
     // Amen pads are amber, drum-machine pads red. Lit = playing, blinking = waiting for the bar.
     const i = drumId(b.row, b.col);
@@ -121,8 +150,11 @@ function ledFor(b) {
     if (held) return COLOR.green;
     return padIndex(b.row, b.col) % SCALE.length === 0 ? ROOT_GREEN : COLOR.greenDim;
   }
-  return COLOR.off; // atmos + lead: coming in v0.2 / v0.3
+  return COLOR.off; // lead: coming in v0.3
 }
+
+const atmosPadOn = (i) => (ATMOS_PADS[i].chord ? state.atmos.chord === i : state.atmos.layers.has(i));
+const atmosAnyOn = () => state.atmos.chord !== null || state.atmos.layers.size > 0;
 
 const ALL_BUTTONS = [
   ...Array.from({ length: 8 }, (_, col) => ({ type: 'top', col })),
@@ -166,6 +198,7 @@ function padLabel(b) {
   const q = quadrantOf(b.row, b.col);
   if (q === 'drums') return patternAt(drumId(b.row, b.col))?.label ?? '';
   if (q === 'bass') return degreeName(padIndex(b.row, b.col));
+  if (q === 'atmos') return ATMOS_PADS[atmosIndex(b.row, b.col)].label;
   return '';
 }
 
@@ -245,6 +278,7 @@ function onStep({ step, bar, time }) {
       }
     }
   }
+  engine.atmos.onStep(step, time);
   if (step % 2 === 0) {
     atTime(time, () => {
       if (!state.playing) return;
@@ -277,6 +311,7 @@ function stop() {
 function setTempo(bpm) {
   state.bpm = Math.min(BPM.max, Math.max(BPM.min, bpm));
   if (clock) clock.bpm = state.bpm;
+  engine?.setTempo(state.bpm);
 }
 
 // Loop pads take effect on the next bar line, so they always land in time.
@@ -287,6 +322,41 @@ function pressLoop(i) {
   else if (loop.active === i && loop.queued === undefined) loop.queued = null; // stop at next bar
   else loop.queued = i;
   if (!state.playing) play();
+}
+
+// Atmos pads: press turns a pad on and sweeps it open while held; release eases
+// it back. A quick tap on a pad that was already playing turns it off.
+function pressAtmos(i, pressed) {
+  const pad = ATMOS_PADS[i];
+  const key = pad.chord ? 'chord' : pad.layer;
+  const a = state.atmos;
+  if (pressed) {
+    const wasOn = atmosPadOn(i);
+    a.press.set(i, { at: performance.now(), wasOn });
+    if (!wasOn) {
+      if (pad.chord) {
+        engine.atmos.chord(pad.chord);
+        a.chord = i;
+      } else {
+        engine.atmos.layer(pad.layer, true);
+        a.layers.add(i);
+      }
+    }
+    engine.atmos.holdStart(key);
+    return;
+  }
+  const press = a.press.get(i);
+  a.press.delete(i);
+  engine.atmos.holdEnd(key);
+  if (press?.wasOn && performance.now() - press.at < TAP && atmosPadOn(i)) {
+    if (pad.chord) {
+      engine.atmos.chord(null);
+      a.chord = null;
+    } else {
+      engine.atmos.layer(pad.layer, false);
+      a.layers.delete(i);
+    }
+  }
 }
 
 // ---- Input --------------------------------------------------------------------
@@ -305,9 +375,24 @@ function handleButton(b) {
         state.bank = (state.bank + 1) % DRUM_BANKS.length;
         refreshLabels();
       }
+    } else if (b.type === 'side' && b.pressed) {
+      if (b.row === SIDE.atmosLfo) {
+        state.lfo.atmos = (state.lfo.atmos + 1) % 3;
+        engine.atmos.setLfo(state.lfo.atmos);
+      }
+      if (b.row === SIDE.bassLfo) {
+        state.lfo.bass = (state.lfo.bass + 1) % 3;
+        engine.bass.setLfo(state.lfo.bass);
+      }
+      if (b.row === SIDE.atmosOff) {
+        engine.atmos.allOff();
+        state.atmos.chord = null;
+        state.atmos.layers.clear();
+      }
     } else if (b.type === 'grid') {
       const q = quadrantOf(b.row, b.col);
       if (q === 'drums' && b.pressed) pressLoop(drumId(b.row, b.col));
+      if (q === 'atmos') pressAtmos(atmosIndex(b.row, b.col), b.pressed);
       if (q === 'bass') {
         const index = padIndex(b.row, b.col);
         if (b.pressed) engine.bass.noteOn(key, degreeHz(index));
@@ -342,6 +427,11 @@ async function start() {
   engine = new Engine();
   await engine.resume();
   clock = new Clock(engine.ctx, onStep);
+  engine.setTempo(state.bpm);
+  engine.atmos.onAutoOff = (layer) => { // RISE ends by itself after 4 bars
+    state.atmos.layers.delete(ATMOS_PADS.findIndex((p) => p.layer === layer));
+    render();
+  };
   document.body.classList.add('started');
 
   setStatus(els.amen, 'Loading…');

@@ -2,21 +2,14 @@
 // The break always plays "tape style": slower tempo = slower and lower, like a record.
 
 import { DrumSynth } from './drumsynth.js';
+import { Fx } from './fx.js';
+import { Atmos } from './atmos.js';
+import { hold, lfoRate } from './util.js';
 import { BAR_STARTS, BREAK_END, AMEN_BPM, SLICES } from './amen.js';
 
 const FADE = 0.004;      // seconds — fade when one hit cuts off another
 const TAIL_FADE = 0.012; // seconds — fade when a slice reaches its natural end
 const PRE_ROLL = 0.002;  // start slices just before the transient so the attack is intact
-
-// Freeze a parameter at its current value from time t, so new ramps start smoothly.
-function hold(param, t) {
-  if (param.cancelAndHoldAtTime) {
-    param.cancelAndHoldAtTime(t);
-  } else { // Firefox
-    param.cancelScheduledValues(t);
-    param.setValueAtTime(param.value, t);
-  }
-}
 
 export class Engine {
   constructor() {
@@ -43,8 +36,17 @@ export class Engine {
     this.amen = null;
     this.voices = { loop: null }; // one voice per choke group
     this.loopSources = new Set();
-    this.kit = new DrumSynth(this.ctx, this.master);
+    this.fx = new Fx(this.ctx, this.master);
+    this.kit = new DrumSynth(this.ctx, this.master, this.fx.hall);
     this.bass = new Bass(this.ctx, this.master);
+    this.atmos = new Atmos(this.ctx, { out: this.master, hall: this.fx.hall, delay: this.fx.delay });
+  }
+
+  // Everything tempo-synced (echo, LFOs, sweeps) follows the clock.
+  setTempo(bpm) {
+    this.fx.setTempo(bpm);
+    this.atmos.setTempo(bpm);
+    this.bass.setTempo(bpm);
   }
 
   async resume() {
@@ -142,6 +144,8 @@ export class Engine {
 // Mono synth: two detuned saws + a sub square, through two stacked lowpass
 // filters with an envelope. Legato notes glide instead of retriggering.
 // Last-note priority: releasing a pad falls back to the note still held.
+// Hold gesture: the longer a note is held, the further the filter opens.
+// LFO (side button G): slow filter movement, off / 2 bars / half a bar.
 export class Bass {
   constructor(ctx, out) {
     this.ctx = ctx;
@@ -171,6 +175,16 @@ export class Bass {
     const level = ctx.createGain();
     level.gain.value = 0.32;
 
+    // LFO → filter detune (in cents, so it moves in musical steps).
+    this.lfo = ctx.createOscillator();
+    this.lfoDepth = ctx.createGain();
+    this.lfoDepth.gain.value = 0;
+    this.lfo.connect(this.lfoDepth);
+    for (const f of this.filters) this.lfoDepth.connect(f.detune);
+    this.lfo.start();
+    this.lfoMode = 0;
+    this.bpm = 80;
+
     for (const o of this.oscs) o.connect(this.filters[0]);
     this.sub.connect(this.subGain).connect(this.filters[0]);
     this.filters[0].connect(this.filters[1]).connect(this.amp).connect(level).connect(out);
@@ -199,7 +213,21 @@ export class Bass {
       hold(p, now);
       p.linearRampToValueAtTime(2400, now + 0.004);
       p.setTargetAtTime(320, now + 0.004, 0.12);
+      p.setTargetAtTime(2600, now + 0.6, 2.2); // hold to swell: brighter the longer it's held
     }
+  }
+
+  setLfo(mode) {
+    this.lfoMode = mode;
+    this.setTempo(this.bpm);
+    const now = this.ctx.currentTime;
+    hold(this.lfoDepth.gain, now);
+    this.lfoDepth.gain.setTargetAtTime(mode ? 1400 : 0, now, 0.2);
+  }
+
+  setTempo(bpm) {
+    this.bpm = bpm;
+    this.lfo.frequency.setTargetAtTime(lfoRate(bpm, this.lfoMode === 2 ? 0.5 : 2), this.ctx.currentTime, 0.05);
   }
 
   _release() {

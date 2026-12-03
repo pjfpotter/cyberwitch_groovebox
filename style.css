@@ -119,8 +119,8 @@ main {
 }
 .pad[data-level="3"] span { color: rgb(0 0 0 / 0.7); }
 
-/* Atmos + lead aren't built yet */
-.pad[data-quadrant="atmos"], .pad[data-quadrant="lead"] { opacity: 0.45; cursor: default; }
+/* Lead isn't built yet */
+.pad[data-quadrant="lead"] { opacity: 0.45; cursor: default; }
 
 /* Thin gaps between quadrants, like the real device's centre cross */
 .pad[data-quadrant="drums"], .pad[data-quadrant="atmos"] { margin-right: 4%; }

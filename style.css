@@ -227,3 +227,4 @@ kbd {
   border-radius: 3px;
   background: var(--pad);
 }
+.help ul ul { margin-top: 0.3rem; }

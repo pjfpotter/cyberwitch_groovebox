@@ -1,13 +1,14 @@
 import { Engine } from './audio.js';
 import { Clock } from './clock.js';
 import { Launchpad, COLOR, buttonKey } from './launchpad.js';
+import { DRUM_PADS } from './patterns.js';
 
 // ---- Layout -----------------------------------------------------------------
 // Quadrants (rows 0–3 are the top half, cols 0–3 the left half):
 //   Atmos | Lead      (not built yet: v0.2 / v0.3)
 //   Drums | Bass
 //
-// Drums: top row = loop pads, the 12 pads below = the 12 hits of amen bar 1.
+// Drums: 16 loop pads (js/patterns.js) — top two rows amen, bottom two drum machine.
 // Bass: 16 notes of the scale, bottom-left lowest.
 // Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +.
 
@@ -16,13 +17,9 @@ const quadrantOf = (row, col) => (row < 4 ? (col < 4 ? 'atmos' : 'lead') : (col 
 // Within a 4x4 quadrant, pad 0 is bottom-left, counting left-to-right then upward (MPC-style).
 const padIndex = (row, col) => (3 - (row % 4)) * 4 + (col % 4);
 
-// Amen bars 1 and 2 are identical, so: the full break, plus the three distinct bars.
-const LOOPS = [
-  { label: 'FULL', bars: [0, 1, 2, 3] },
-  { label: 'BAR1', bars: [0] },
-  { label: 'BAR3', bars: [2] },
-  { label: 'BAR4', bars: [3] },
-];
+// Drum pads are numbered in reading order: top-left of the quadrant is 0.
+const drumIndex = (row, col) => (row - 4) * 4 + col;
+const patternLength = (p) => (p.type === 'amen' ? p.bars.length : Math.max(...Object.values(p.tracks).map((t) => t.length)) / 16);
 
 const BPM = { min: 60, max: 140, step: 5, start: 80 };
 
@@ -58,7 +55,7 @@ const state = {
   blink: false,      // toggles every 8th, for queued loop pads
   position: null,    // { bar, beat } of what you're hearing
   loop: {
-    active: null,      // index into LOOPS, or null
+    active: null,      // index into DRUM_PADS, or null
     queued: undefined, // undefined = no change pending, null = stop, n = switch to n
     startBar: 0,
   },
@@ -104,14 +101,14 @@ function ledFor(b) {
 
   const q = quadrantOf(b.row, b.col);
   if (q === 'drums') {
-    if (b.row === 4) {
-      const { active, queued } = state.loop;
-      const i = b.col;
-      const pending = queued === i || (queued !== undefined && active === i);
-      if (pending) return state.blink ? COLOR.amber : COLOR.off;
-      return active === i ? COLOR.amber : COLOR.amberDim;
-    }
-    return held ? COLOR.red : COLOR.redDim;
+    // Amen pads are amber, drum-machine pads red. Lit = playing, blinking = waiting for the bar.
+    const i = drumIndex(b.row, b.col);
+    const amen = DRUM_PADS[i].type === 'amen';
+    const { active, queued } = state.loop;
+    const pending = queued === i || (queued !== undefined && active === i);
+    if (pending) return state.blink ? (amen ? COLOR.amber : COLOR.red) : COLOR.off;
+    if (active === i) return amen ? COLOR.amber : COLOR.red;
+    return amen ? COLOR.amberDim : COLOR.redDim;
   }
   if (q === 'bass') {
     if (held) return COLOR.green;
@@ -132,8 +129,8 @@ function render() {
   els.pos.textContent = state.playing && state.position
     ? `${state.position.bar + 1}.${state.position.beat + 1}` : '—';
   const { active, queued } = state.loop;
-  let loopText = active === null ? 'off' : LOOPS[active].label;
-  if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : LOOPS[queued].label}`;
+  let loopText = active === null ? 'off' : DRUM_PADS[active].label;
+  if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : DRUM_PADS[queued].label}`;
   els.loop.textContent = loopText;
 }
 
@@ -160,7 +157,7 @@ function padLabel(b) {
   if (b.type === 'top') return TOP_LABELS[b.col];
   if (b.type === 'side') return 'ABCDEFGH'[b.row];
   const q = quadrantOf(b.row, b.col);
-  if (q === 'drums') return b.row === 4 ? LOOPS[b.col].label : String(padIndex(b.row, b.col) + 1);
+  if (q === 'drums') return DRUM_PADS[drumIndex(b.row, b.col)].label;
   if (q === 'bass') return degreeName(padIndex(b.row, b.col));
   return '';
 }
@@ -214,9 +211,17 @@ function onStep({ step, bar, time }) {
     loop.queued = undefined;
     loop.startBar = bar;
   }
-  if (step === 0 && loop.active !== null) {
-    const bars = LOOPS[loop.active].bars;
-    engine.playLoopBar(bars[(bar - loop.startBar) % bars.length], time, state.bpm);
+  if (loop.active !== null) {
+    const pattern = DRUM_PADS[loop.active];
+    const patternBar = (bar - loop.startBar) % patternLength(pattern);
+    if (pattern.type === 'amen') {
+      // Amen bars are scheduled a whole bar at a time.
+      if (step === 0) engine.playAmenBar(pattern.bars[patternBar], time, state.bpm);
+    } else {
+      for (const [sound, track] of Object.entries(pattern.tracks)) {
+        engine.kit.play(sound, track[(patternBar * 16 + step) % track.length], time);
+      }
+    }
   }
   if (step % 2 === 0) {
     atTime(time, () => {
@@ -275,12 +280,9 @@ function handleButton(b) {
       if (b.col === TOP.faster) setTempo(state.bpm + BPM.step);
     } else if (b.type === 'grid') {
       const q = quadrantOf(b.row, b.col);
-      const index = padIndex(b.row, b.col);
-      if (q === 'drums' && b.pressed) {
-        if (b.row === 4) pressLoop(b.col);
-        else engine.playHit(index, state.bpm);
-      }
+      if (q === 'drums' && b.pressed) pressLoop(drumIndex(b.row, b.col));
       if (q === 'bass') {
+        const index = padIndex(b.row, b.col);
         if (b.pressed) engine.bass.noteOn(key, degreeHz(index));
         else engine.bass.noteOff(key);
       }

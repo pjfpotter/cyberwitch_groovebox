@@ -1,5 +1,7 @@
-// Audio engine: master bus, the amen break (bar loops + hits) and the bass synth.
+// Audio engine: master bus, the amen break, the drum machine and the bass synth.
 // The break always plays "tape style": slower tempo = slower and lower, like a record.
+
+import { DrumSynth } from './drumsynth.js';
 
 // ---- Amen timing ------------------------------------------------------------
 // Measured from samples/amen.wav (transient detection), in seconds.
@@ -7,8 +9,6 @@
 // The drummer speeds up slightly, so bars are 1.76 s down to 1.72 s long.
 const BAR_STARTS = [0, 1.7595, 3.5054, 5.2347];
 const BREAK_END = 6.957;
-// Start of each of the 12 hits in bar 1 (16th steps 0,2,4,6,7,8,9,10,11,12,14,15).
-const HITS = [0, 0.2177, 0.4416, 0.6681, 0.7947, 0.8844, 0.9935, 1.1142, 1.2212, 1.3110, 1.5363, 1.6497];
 const FADE = 0.004; // seconds — short fades at cuts to avoid clicks
 
 // Freeze a parameter at its current value from time t, so new ramps start smoothly.
@@ -24,7 +24,9 @@ function hold(param, t) {
 export class Engine {
   constructor() {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
-    // Gentle compressor on the master bus so drums + bass don't clip.
+    // Master bus: gentle compressor to glue things together, then a tanh
+    // soft-clipper so loud moments saturate warmly instead of clipping.
+    // (Chrome's compressor adds make-up gain, so it doesn't stop peaks by itself.)
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.8;
     const comp = this.ctx.createDynamicsCompressor();
@@ -32,11 +34,19 @@ export class Engine {
     comp.ratio.value = 4;
     comp.attack.value = 0.005;
     comp.release.value = 0.15;
-    this.master.connect(comp).connect(this.ctx.destination);
+    const clip = this.ctx.createWaveShaper();
+    const curve = new Float32Array(2048);
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 1.5);
+    clip.curve = curve;
+    clip.oversample = '2x';
+    this.master.connect(comp).connect(clip).connect(this.ctx.destination);
+    this.comp = comp;
+    this.clip = clip;
 
     this.amen = null;
-    this.voices = { hits: null, loop: null }; // one voice per choke group
+    this.voices = { loop: null }; // one voice per choke group
     this.loopSources = new Set();
+    this.kit = new DrumSynth(this.ctx, this.master);
     this.bass = new Bass(this.ctx, this.master);
   }
 
@@ -90,23 +100,25 @@ export class Engine {
     return src;
   }
 
-  // Finger-drummed hit from bar 1, pitched to match the loops at this tempo.
-  playHit(index, bpm) {
-    if (!this.amen || index >= HITS.length) return;
-    const start = HITS[index];
-    const end = index + 1 < HITS.length ? HITS[index + 1] : BAR_STARTS[1];
-    this._play('hits', start, end - start, this.ctx.currentTime, bpm / this.amenBpm);
-  }
-
-  // Schedule one bar (0–3) of the break at `when`, stretched to last exactly
-  // one bar at `bpm`. Each bar is stretched separately, so the drummer's
-  // tempo drift disappears and the loop stays locked to the clock.
-  playLoopBar(bar, when, bpm) {
+  // Schedule one bar of an amen pattern starting at `when`.
+  // `refs` is 16 steps of [sourceBar, sourceStep] or null (see patterns.js).
+  // Runs of steps that follow on in the source play as one chunk, stretched so
+  // each source 16th lasts exactly one 16th at `bpm`. Bars are measured
+  // separately, so the drummer's tempo drift disappears.
+  playAmenBar(refs, when, bpm) {
     if (!this.amen) return;
-    const start = BAR_STARTS[bar];
-    const end = bar + 1 < BAR_STARTS.length ? BAR_STARTS[bar + 1] : BREAK_END;
-    const rate = (end - start) / (240 / bpm);
-    this.loopSources.add(this._play('loop', start, end - start, when, rate));
+    const stepDur = 60 / bpm / 4;
+    for (let i = 0; i < refs.length;) {
+      if (!refs[i]) { i++; continue; }
+      const [bar, step] = refs[i];
+      let n = 1;
+      while (refs[i + n] && refs[i + n][0] === bar && refs[i + n][1] === step + n) n++;
+      const barStart = BAR_STARTS[bar];
+      const srcStep = ((bar + 1 < BAR_STARTS.length ? BAR_STARTS[bar + 1] : BREAK_END) - barStart) / 16;
+      const src = this._play('loop', barStart + step * srcStep, n * srcStep, when + i * stepDur, srcStep / stepDur);
+      this.loopSources.add(src);
+      i += n;
+    }
   }
 
   stopLoops() {

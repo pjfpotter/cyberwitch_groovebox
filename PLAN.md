@@ -34,8 +34,10 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 | **Top**    | Atmos  | Lead  |
 | **Bottom** | Drums  | Bass  |
 
-- **Drums:** top row of the quadrant loops amen bars 1–4 / the full break;
-  other pads fire single slices.
+- **Drums:** 16 loop pads (defined in `js/patterns.js`). Top two rows: the
+  amen (full break, bars 1/3/4, and re-edits: half-time, 3+3+2, double, fill).
+  Bottom two rows: a synthesised 80s drum machine (gated snare, metallic
+  clank, etc.). Loops switch on the next bar.
 - **Bass:** 16 scale notes, mono synth with glide, saw + filter.
 - **Atmos:** pads latch drones on/off; hold to sweep.
 - **Lead:** Gunship-style arpeggiator — a steady 16th pulse; pads change the
@@ -47,10 +49,12 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 
 - [x] **v0.0 — latency test:** Launchpad connects; pad press makes a sound and
       lights up. **Decided:** pads play live.
-- [ ] **v0.1 — shareable 🎯:** drums (amen loops + slices) and bass, play/stop,
-      tempo, on-screen grid, live GitHub Pages link.
+- [ ] **v0.1 — jam-ready 🎯:** drums (16 loops: amen + re-edits + drum
+      machine) and bass, play/stop, tempo, on-screen grid.
 - [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO.
 - [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four quadrants.
+- [ ] **Share it:** live GitHub Pages link — whenever you're ready (not blocking
+      any milestone).
 
 ## Ideas parking lot
 

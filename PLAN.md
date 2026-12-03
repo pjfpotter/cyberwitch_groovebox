@@ -40,8 +40,8 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 - **Atmos:** pads latch drones on/off; hold to sweep.
 - **Lead:** Gunship-style arpeggiator — a steady 16th pulse; pads change the
   chord under it.
-- **Round buttons:** top 1–8 global (play/stop, tempo −/+, key, scale,
-  slice/tape). Side A–H per quadrant (LFO on/off, mute).
+- **Round buttons:** top 1–8 global (play/stop, tempo −/+, key, scale).
+  Side A–H per quadrant (LFO on/off, mute).
 
 ## Milestones
 

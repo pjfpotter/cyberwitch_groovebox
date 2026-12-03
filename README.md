@@ -1,0 +1,34 @@
+# Cyberwitch Groovebox
+
+A browser groovebox for the Novation Launchpad Mini (MK2): dark 80s synths over
+a slowed amen break. See [PLAN.md](PLAN.md) for the roadmap.
+
+**Current version: v0.0 — latency test.** Pads make sounds and light up; the
+bottom-left quadrant plays amen slices.
+
+## Running it
+
+It needs a local web server (browsers won't load the audio files or JS modules
+from a plain `file://` page). Python's built-in one is fine:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
+**Start**, and allow MIDI access when asked.
+
+## Troubleshooting
+
+- **"No MIDI devices found":** check Linux can see the Launchpad with
+  `amidi -l` (from the `alsa-utils` package). If it's listed there but not in
+  the browser, Chromium may be a snap without MIDI access;
+  `snap connections chromium` shows what it's allowed to reach.
+- **No sound from drum pads, only blips:** the amen file didn't load. Make sure
+  you opened the `localhost` address, not the `index.html` file directly.
+
+## Files
+
+- `index.html`, `style.css`, `js/` — the app (plain JS, no build step)
+- `samples/amen.wav` — the amen break (4 bars, ~135 BPM)
+- `samples/amen.mid` — slice map for the break (45 slices)

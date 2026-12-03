@@ -1,0 +1,182 @@
+:root {
+  --bg: #0d0a12;
+  --panel: #17121f;
+  --ink: #e8e0f0;
+  --muted: #9a8fab;
+  --accent: #d94fff;
+  --ok: #5fe39a;
+  --bad: #ff6b7d;
+  --device: #1d1d20;
+  --pad: #2b2930;
+  --pad-edge: #3a3742;
+  --drums: hsl(0 95% 30%);
+  --bass: hsl(120 95% 30%);
+  --atmos: hsl(25 95% 30%);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, #24123a 0%, var(--bg) 60%);
+  color: var(--ink);
+  font: 15px/1.5 ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  padding: 16px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+  max-width: 1100px;
+  margin: 0 auto 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 0 12px rgb(217 79 255 / 0.5);
+}
+
+.version { margin: 0; color: var(--muted); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- The on-screen Launchpad ---- */
+
+.device-wrap { position: relative; }
+
+.device {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: clamp(4px, 1.2vw, 10px);
+  padding: 5%;
+  background: var(--device);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  user-select: none;
+  touch-action: none;
+}
+
+.device button {
+  aspect-ratio: 1;
+  border: 1px solid var(--pad-edge);
+  background: var(--led, var(--pad));
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 40ms, box-shadow 40ms;
+  position: relative;
+}
+
+.pad { border-radius: 4px; }
+
+.round { border-radius: 50%; transform: scale(0.75); }
+
+.round::after {
+  content: attr(data-label);
+  position: absolute;
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.round.top::after { top: -1.5em; left: 50%; transform: translateX(-50%); }
+.round.side::after { left: 115%; top: 50%; transform: translateY(-50%); }
+
+.device button[data-level="3"] {
+  box-shadow: 0 0 14px var(--led), inset 0 0 6px rgb(255 255 255 / 0.4);
+}
+
+.device button.held { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Thin gaps between quadrants, like the real device's centre cross */
+.pad[data-quadrant="drums"], .pad[data-quadrant="atmos"] { margin-right: 4%; }
+.pad[data-quadrant="bass"], .pad[data-quadrant="lead"] { margin-left: 4%; }
+
+.start {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40%;
+  height: 16%;
+  font: inherit;
+  font-size: 1.4rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: rgb(13 10 18 / 0.85);
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 0 24px rgb(217 79 255 / 0.5);
+  cursor: pointer;
+}
+.start:hover { background: rgb(40 16 56 / 0.9); }
+.started .start { display: none; }
+
+/* ---- Status panel ---- */
+
+.panel {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  min-width: 0;
+}
+
+.status {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0 0 1.25rem;
+}
+.status dt { color: var(--muted); }
+.status dd { margin: 0; overflow-wrap: anywhere; }
+.status dd[data-ok="true"] { color: var(--ok); }
+.status dd[data-ok="false"] { color: var(--bad); }
+
+.help h2 {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin: 1rem 0 0.4rem;
+}
+.help ul { padding-left: 1.2rem; margin: 0; }
+.help li { margin-bottom: 0.3rem; }
+.help p { margin: 0; color: var(--muted); }
+.help p b { color: var(--ink); }
+
+.swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 2px;
+  margin-right: 0.35em;
+  vertical-align: -0.05em;
+}
+.swatch.drums { background: var(--drums); }
+.swatch.bass { background: var(--bass); }
+.swatch.atmos { background: var(--atmos); }
+
+kbd {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 0.3em;
+  border: 1px solid var(--pad-edge);
+  border-radius: 3px;
+  background: var(--pad);
+}

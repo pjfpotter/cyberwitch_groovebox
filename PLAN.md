@@ -1,0 +1,58 @@
+# Cyberwitch Groovebox — Plan
+
+**Vision:** a live-performance groovebox in the browser, built around a
+Novation Launchpad Mini (MK2, red/green/amber LEDs). Dark 80s synths —
+Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
+
+## Decisions
+
+- **Tech:** one web page, plain JavaScript, Web Audio + Web MIDI. No build step.
+  Chromium on Xubuntu. Hosted on GitHub Pages.
+- **Playable without a Launchpad:** on-screen 8×8 grid that mirrors the
+  Launchpad's LEDs; mouse and keyboard work too.
+- **Global:** 4/4 time, 80 BPM default (range 60–140), one key and scale for
+  everything (default A minor; options later: Dorian, Phrygian, harmonic minor).
+- **Modulation (no pots):**
+  - **Hold:** the longer you hold a pad, the further the filter/sweep goes;
+    release eases it back.
+  - **Slow LFO:** toggled per quadrant, keeps sounds moving on their own.
+- **Drums:** the real amen break (`samples/amen.wav`), cut into 45 slices using
+  the slice map in `samples/amen.mid`.
+  - **Slice mode:** hits keep their pitch, spaced out at the new tempo (jungle-style).
+  - **Tape mode:** whole break slowed and pitched down (~9 semitones at 80 BPM).
+
+## Layout (bottom rows are nearest your hands)
+
+|            | Left   | Right |
+|------------|--------|-------|
+| **Top**    | Atmos  | Lead  |
+| **Bottom** | Drums  | Bass  |
+
+- **Drums:** top row of the quadrant loops amen bars 1–4 / the full break;
+  other pads fire single slices.
+- **Bass:** 16 scale notes, mono synth with glide, saw + filter.
+- **Atmos:** pads latch drones on/off; hold to sweep.
+- **Lead:** Gunship-style arpeggiator — a steady 16th pulse; pads change the
+  chord under it.
+- **Round buttons:** top 1–8 global (play/stop, tempo −/+, key, scale,
+  slice/tape). Side A–H per quadrant (LFO on/off, mute).
+
+## Milestones
+
+- [ ] **v0.0 — latency test:** Launchpad connects; pad press makes a sound and
+      lights up. **Decision point:** do pads play live, or quantise to the grid?
+- [ ] **v0.1 — shareable 🎯:** drums (amen loops + slices) and bass, play/stop,
+      tempo, on-screen grid, live GitHub Pages link.
+- [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO.
+- [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four quadrants.
+
+## Ideas parking lot
+
+New ideas go here, not into the current milestone.
+
+- Recording output to a file
+- Saving / loading setups
+- Odd meters (13/16, Terminator-style)
+- Dedicated finger-drumming mode
+- Gated reverb
+- Support for the newer RGB Launchpad (Mini MK3)

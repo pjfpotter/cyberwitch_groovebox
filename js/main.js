@@ -1,7 +1,7 @@
 import { Engine } from './audio.js';
 import { Clock } from './clock.js';
 import { Launchpad, COLOR, buttonKey } from './launchpad.js';
-import { DRUM_BANKS, patternBars } from './patterns.js';
+import { DRUM_BANKS, patternBars, BASS_PATTERNS, BASS_STEPS } from './patterns.js';
 import { ATMOS_PADS } from './atmos.js';
 import { BASS_PATCHES } from './bass.js';
 
@@ -14,10 +14,11 @@ import { BASS_PATCHES } from './bass.js';
 //   Press = on (and sweeps open while held). Tap a playing pad = off.
 //   Bass and atmos pads both brighten the longer they're held.
 // Drums: 16 loop pads per bank (js/patterns.js); round button 4 flips AMEN / MACHINE.
-// Bass: 16 notes of the scale, bottom-left lowest.
+// Bass: 16 notes of the scale, bottom-left lowest. With a bass pattern on (side F),
+//   a pad sets the pattern's note instead and latches; tap it again to stop.
 // Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +, 4 drum bank.
-// Side buttons: A atmos LFO, B atmos all off, G bass LFO (LFOs: off → slow → fast),
-//   H bass patch (BRASS → PLUCK → REESE → FM).
+// Side buttons: A atmos LFO, B atmos all off, F bass pattern (off → 8THS → … → off),
+//   G bass LFO (LFOs: off → slow → fast), H bass patch (BRASS → PLUCK → REESE → FM).
 
 const quadrantOf = (row, col) => (row < 4 ? (col < 4 ? 'atmos' : 'lead') : (col < 4 ? 'drums' : 'bass'));
 
@@ -28,7 +29,7 @@ const padIndex = (row, col) => (3 - (row % 4)) * 4 + (col % 4);
 const atmosIndex = (row, col) => row * 4 + col;
 const TAP = 300; // ms: a press shorter than this on a playing atmos pad turns it off
 
-const SIDE = { atmosLfo: 0, atmosOff: 1, bassLfo: 6, bassPatch: 7 };
+const SIDE = { atmosLfo: 0, atmosOff: 1, bassPattern: 5, bassLfo: 6, bassPatch: 7 };
 const PATCH_COLORS = [COLOR.green, COLOR.amber, COLOR.red, COLOR.yellow]; // side H, per bass patch
 // Patterns have a global id: bank * 16 + pad.
 const drumId = (row, col) => state.bank * 16 + (row - 4) * 4 + col;
@@ -36,11 +37,11 @@ const patternAt = (id) => (id === null || id === undefined ? null : DRUM_BANKS[i
 
 const BPM = { min: 60, max: 140, step: 5, start: 80 };
 
-// A minor pentatonic from A1. Key/scale selection comes later (one global setting).
-const SCALE = [0, 3, 5, 7, 10];
+// A natural minor from A1. Key/scale selection comes later (one global setting).
+const SCALE = [0, 2, 3, 5, 7, 8, 10];
 const ROOT_HZ = 55; // A1
 const NOTE_NAMES = ['A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'];
-const degreeSemis = (d) => SCALE[d % SCALE.length] + 12 * Math.floor(d / SCALE.length);
+const degreeSemis = (d) => { const n = SCALE.length, o = Math.floor(d / n); return SCALE[d - o * n] + 12 * o; };
 const degreeHz = (d) => ROOT_HZ * 2 ** (degreeSemis(d) / 12);
 const degreeName = (d) => NOTE_NAMES[degreeSemis(d) % 12];
 
@@ -60,6 +61,8 @@ KEYMAP.set('Space', { type: 'top', col: TOP.play });
 KEYMAP.set('ArrowDown', { type: 'top', col: TOP.slower });
 KEYMAP.set('ArrowUp', { type: 'top', col: TOP.faster });
 KEYMAP.set('Enter', { type: 'top', col: TOP.bank });
+KEYMAP.set('KeyP', { type: 'side', row: SIDE.bassPattern });
+KEYMAP.set('KeyO', { type: 'side', row: SIDE.bassPatch });
 
 // ---- State --------------------------------------------------------------------
 const state = {
@@ -82,6 +85,7 @@ const state = {
   },
   lfo: { atmos: 0, bass: 0 }, // 0 off, 1 slow, 2 fast
   bassPatch: 0,              // index into BASS_PATCHES
+  bassSeq: { pattern: 0, root: null }, // pattern: 0 off, n = BASS_PATTERNS[n - 1]; root: pad index
 };
 
 let engine = null;
@@ -98,6 +102,7 @@ const els = {
   bank: document.getElementById('bank'),
   latency: document.getElementById('status-latency'),
   bassPatch: document.getElementById('bass-patch'),
+  bassPattern: document.getElementById('bass-pattern'),
 };
 const padEls = new Map();
 
@@ -128,6 +133,10 @@ function ledFor(b) {
     if (b.row === SIDE.atmosOff) return atmosAnyOn() ? COLOR.redDim : COLOR.off;
     if (b.row === SIDE.bassLfo) return lfoLed(state.lfo.bass, COLOR.greenDim, COLOR.green);
     if (b.row === SIDE.bassPatch) return PATCH_COLORS[state.bassPatch];
+    if (b.row === SIDE.bassPattern) {
+      const n = state.bassSeq.pattern;
+      return n ? PATCH_COLORS[(n - 1) % PATCH_COLORS.length] : COLOR.off;
+    }
     return COLOR.off;
   }
 
@@ -153,7 +162,7 @@ function ledFor(b) {
     return amen ? COLOR.amberDim : COLOR.redDim;
   }
   if (q === 'bass') {
-    if (held) return COLOR.green;
+    if (held || state.bassSeq.root === padIndex(b.row, b.col)) return COLOR.green;
     return padIndex(b.row, b.col) % SCALE.length === 0 ? ROOT_GREEN : COLOR.greenDim;
   }
   return COLOR.off; // lead: coming in v0.3
@@ -178,6 +187,8 @@ function render() {
   if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : patternAt(queued).label}`;
   els.loop.textContent = loopText;
   els.bassPatch.textContent = BASS_PATCHES[state.bassPatch].name;
+  const seq = state.bassSeq;
+  els.bassPattern.textContent = seq.pattern ? `${BASS_PATTERNS[seq.pattern - 1].name}${seq.root === null ? ' (press a bass pad)' : ` on ${degreeName(seq.root)}`}` : 'off (live)';
 }
 
 // Mirror an LED colour on the on-screen device.
@@ -286,6 +297,7 @@ function onStep({ step, bar, time }) {
     }
   }
   engine.atmos.onStep(step, time);
+  playBassStep(bar * 16 + step, time);
   if (step % 2 === 0) {
     atTime(time, () => {
       if (!state.playing) return;
@@ -295,6 +307,20 @@ function onStep({ step, bar, time }) {
       render();
     });
   }
+}
+
+// Bass pattern generator: one note per non-rest step, held through any '-' after it.
+function playBassStep(n, time) {
+  const { pattern, root } = state.bassSeq;
+  if (!pattern || root === null) return;
+  const { steps, gate } = BASS_PATTERNS[pattern - 1];
+  const i = n % steps.length;
+  const ch = steps[i];
+  if (!(ch in BASS_STEPS)) return;
+  let len = 1;
+  while (len < steps.length && steps[(i + len) % steps.length] === '-') len++;
+  const degree = Math.max(0, root + BASS_STEPS[ch]);
+  engine.bass.playNote(degreeHz(degree), time, len * (60 / state.bpm / 4) * gate);
 }
 
 function play() {
@@ -311,6 +337,7 @@ function stop() {
   engine.stopLoops();
   state.loop.active = null;
   state.loop.queued = undefined;
+  state.bassSeq.root = null;
   state.beatFlash = false;
   render();
 }
@@ -391,6 +418,11 @@ function handleButton(b) {
         state.lfo.bass = (state.lfo.bass + 1) % 3;
         engine.bass.setLfo(state.lfo.bass);
       }
+      if (b.row === SIDE.bassPattern) {
+        const seq = state.bassSeq;
+        seq.pattern = (seq.pattern + 1) % (BASS_PATTERNS.length + 1);
+        if (!seq.pattern) seq.root = null;
+      }
       if (b.row === SIDE.bassPatch) {
         state.bassPatch = (state.bassPatch + 1) % BASS_PATCHES.length;
         engine.bass.setPatch(state.bassPatch);
@@ -404,7 +436,15 @@ function handleButton(b) {
       const q = quadrantOf(b.row, b.col);
       if (q === 'drums' && b.pressed) pressLoop(drumId(b.row, b.col));
       if (q === 'atmos') pressAtmos(atmosIndex(b.row, b.col), b.pressed);
-      if (q === 'bass') {
+      if (q === 'bass' && state.bassSeq.pattern) {
+        // Pattern mode: pads latch the pattern's note; tap the playing one to stop.
+        const index = padIndex(b.row, b.col);
+        const seq = state.bassSeq;
+        if (b.pressed) {
+          seq.root = seq.root === index ? null : index;
+          if (!state.playing) play();
+        }
+      } else if (q === 'bass') {
         const index = padIndex(b.row, b.col);
         if (b.pressed) engine.bass.noteOn(key, degreeHz(index));
         else engine.bass.noteOff(key);

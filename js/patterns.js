@@ -103,3 +103,25 @@ export const DRUM_BANKS = [
 export const patternBars = (p) => (p.type === 'machine'
   ? Math.max(...Object.values(p.tracks).map((t) => t.length)) / 16
   : p.bars.length);
+
+// ---- Bass patterns ------------------------------------------------------------
+// Side button F (or P on the keyboard) picks one; then a bass pad sets the note
+// the pattern plays from, and it keeps running on the clock until you tap that
+// pad again. Press another pad to move it (it changes on the next 16th).
+//
+// One character per 16th (16 = 1 bar, 32 = 2 bars), in scale steps from the pad:
+//   R the pad's note   m a third up   f a fifth up   o an octave up
+//   b one step below   - keep holding the previous note   . rest
+// gate = how much of each note's length actually sounds (short = punchy).
+export const BASS_STEPS = { R: 0, m: 2, f: 4, o: 7, b: -1 };
+
+export const BASS_PATTERNS = [
+  { name: '8THS', steps: 'R.R.R.R.R.R.R.R.', gate: 0.5 },   // post-punk / goth drive
+  { name: '16TH', steps: 'RRRRRRRRRRRRRRRR', gate: 0.55 },  // darksynth rolling 16ths
+  { name: 'OCTV', steps: 'RoRoRoRoRoRoRoRo', gate: 0.6 },   // synthpop octave pump
+  { name: 'GALP', steps: 'R.RRR.RRR.RRR.RR', gate: 0.6 },   // gallop: da-dada
+  { name: '332', steps: 'R--R--R-R--R--R-', gate: 0.85 },   // 3+3+2 push
+  { name: 'OFFB', steps: '..R...R...R...R.', gate: 0.7 },   // offbeat pulse
+  { name: 'RIFF', steps: 'R-RRf-m-R-RRo-f-', gate: 0.8 },   // a moving goth riff
+  { name: 'DARK', steps: 'R.R.R.RbR.R.R.Rf' + 'R.R.R.Rbm.m.f.o.', gate: 0.6 }, // two bars, climbs at the end
+];

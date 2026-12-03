@@ -15,7 +15,7 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 - **Playable without a Launchpad:** on-screen 8×8 grid that mirrors the
   Launchpad's LEDs; mouse and keyboard work too.
 - **Global:** 4/4 time, 80 BPM default (range 60–140), one key and scale for
-  everything (default A minor pentatonic; more keys/scales later).
+  everything (default A natural minor; pentatonic was tried and dropped; more keys/scales later).
 - **Modulation (no pots):**
   - **Hold:** the longer you hold a pad, the further the filter/sweep goes;
     release eases it back.
@@ -43,6 +43,8 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
   - Loops switch on the next bar.
 - **Bass:** 16 scale notes, mono synth with glide through a Moog-style ladder
   filter (AudioWorklet); four patches on side button H: BRASS, PLUCK, REESE, FM.
+  Pattern generator on side button F: 8 driving patterns (8ths, 16ths, octaves,
+  gallop, 3-3-2…); a pad latches the pattern's note (`BASS_PATTERNS` in `js/patterns.js`).
 - **Atmos:** top 8 pads are chords (Am C Dm Em F G Asus E, one at a time,
   detuned-saw brass pad); bottom 8 are stackable layers: SUB, DRONE,
   STRINGS (follows the chord), METAL, SWEEP (auto filter sweep), CHOIR (vowel pad), BELLS (random notes in
@@ -51,7 +53,7 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
   chord under it.
 - **Round buttons:** top 1–4: play/stop, tempo −/+, drum bank (5–8 free:
   key/scale later). Side: A atmos LFO, B atmos all off, G bass LFO,
-  H bass patch (LFOs cycle off → slow → fast).
+  F bass pattern, H bass patch (LFOs cycle off → slow → fast).
 - **Shared effects:** hall reverb and a tempo-synced dotted-8th echo.
 
 ## Milestones
@@ -60,8 +62,8 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
       lights up. **Decided:** pads play live.
 - [x] **v0.1 — jam-ready 🎯:** drums (16 loops: amen + re-edits + drum
       machine) and bass, play/stop, tempo, on-screen grid.
-- [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO. *(round 2: new bass synth + patches, SUB
-      fixed, WIND → STRINGS — needs a listen)*
+- [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO. *(round 3: bass patterns, A minor, STRINGS
+      quieter — needs a listen)*
 - [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four quadrants.
 - [ ] **Share it:** live GitHub Pages link — whenever you're ready (not blocking
       any milestone).

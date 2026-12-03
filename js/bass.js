@@ -2,7 +2,8 @@
 // → amp → optional ensemble chorus. Four patches, switched with side button H.
 //
 // Playing: last-note priority, legato glide when you hold one pad and press
-// another, and held notes slowly swell brighter. Side button G puts an LFO on
+// another, and held notes slowly swell brighter. playNote() is for the
+// pattern generator (BASS_PATTERNS in js/patterns.js). Side button G puts an LFO on
 // the filter.
 
 import { hold, lfoRate } from './util.js';
@@ -69,6 +70,7 @@ export class Bass {
     this.patches = BASS_PATCHES;
     this.bpm = 80;
     this.lfoMode = 0;
+    this.busyUntil = 0; // end of the last pattern note scheduled
 
     const osc = (type) => {
       const o = ctx.createOscillator();
@@ -148,6 +150,7 @@ export class Bass {
     to(this.level.gain, p.level);
     to(this.chorusSend.gain, p.chorus);
     this.setRes(p.filter.res, p.filter.drive);
+    if (this.busyUntil > now) return; // a pattern is playing: its next note picks up the patch
     this._setPitch(this.freq, false);
     if (this.held.length) this._trigger(); // hear the new patch straight away
   }
@@ -157,9 +160,8 @@ export class Bass {
     return hz * (this.freq / BASE_HZ) ** this.p.filter.keytrack;
   }
 
-  _setPitch(freq, glide) {
+  _setPitch(freq, glide, now = this.ctx.currentTime) {
     this.freq = freq;
-    const now = this.ctx.currentTime;
     const set = (param, v) => {
       hold(param, now);
       if (glide) param.setTargetAtTime(v, now, this.p.glide);
@@ -175,8 +177,7 @@ export class Bass {
     }
   }
 
-  _trigger() {
-    const now = this.ctx.currentTime;
+  _trigger(now = this.ctx.currentTime) {
     const { amp, filter: f, fm } = this.p;
 
     const a = this.amp.gain;
@@ -198,13 +199,20 @@ export class Bass {
     }
   }
 
-  _release() {
-    const now = this.ctx.currentTime;
+  _release(now = this.ctx.currentTime) {
     const r = this.p.amp.release;
     hold(this.amp.gain, now);
     this.amp.gain.setTargetAtTime(0, now, r / 3);
     hold(this.cutoff, now);
     this.cutoff.setTargetAtTime(this._track(this.p.filter.base) * 0.7, now, r / 2);
+  }
+
+  // Pattern generator: one note at a set time (scheduled ahead by the clock).
+  playNote(freq, when, dur) {
+    this._setPitch(freq, false, when);
+    this._trigger(when);
+    this._release(when + dur);
+    this.busyUntil = when + dur;
   }
 
   setLfo(mode) {

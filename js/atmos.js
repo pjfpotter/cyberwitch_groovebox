@@ -12,7 +12,7 @@ import { hold, lfoRate } from './util.js';
 import { chorus } from './fx.js';
 
 const A2 = 110; // chord voicings are semitones above A2
-const PENTA = [0, 3, 5, 7, 10];
+const PENTA = [0, 3, 5, 7, 10]; // BELLS stick to these notes of A minor: they never clash
 
 // Pad order: top-left of the quadrant first, reading left to right.
 export const ATMOS_PADS = [
@@ -235,7 +235,7 @@ export class Atmos {
   _strings() {
     const hp = this._filter('highpass', 250);
     const f = this._filter('lowpass', 2800, 0.5);
-    const out = this._amp(0.07, 1.5);
+    const out = this._amp(0.035, 1.5);
     const ens = chorus(this.ctx, { rates: [0.55, 0.9, 1.35], depth: 0.003, delay: 0.01, highpass: 0 });
     const dry = this.ctx.createGain();
     dry.gain.value = 0.5;

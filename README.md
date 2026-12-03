@@ -4,8 +4,8 @@ A browser groovebox for the Novation Launchpad Mini (MK2): dark 80s synths over
 a slowed amen break. See [PLAN.md](PLAN.md) for the roadmap.
 
 **Current version: v0.2.** Drum loops in two banks (the amen as recorded and
-chopped, plus a synthesised 80s drum machine), a gliding synth bass in A minor
-pentatonic, and an atmos section: chord pads and stackable drones/textures that
+chopped, plus a synthesised 80s drum machine), a synth bass in A minor (four
+patches, with a pattern generator for driving dark-synth/goth basslines), and an atmos section: chord pads and stackable drones/textures that
 sweep open the longer you hold them, with slow LFOs on the side buttons.
 The page explains the controls; it also works with mouse and keyboard.
 

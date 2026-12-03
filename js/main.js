@@ -1,14 +1,14 @@
 import { Engine } from './audio.js';
 import { Clock } from './clock.js';
 import { Launchpad, COLOR, buttonKey } from './launchpad.js';
-import { DRUM_PADS } from './patterns.js';
+import { DRUM_BANKS, patternBars } from './patterns.js';
 
 // ---- Layout -----------------------------------------------------------------
 // Quadrants (rows 0–3 are the top half, cols 0–3 the left half):
 //   Atmos | Lead      (not built yet: v0.2 / v0.3)
 //   Drums | Bass
 //
-// Drums: 16 loop pads (js/patterns.js) — top two rows amen, bottom two drum machine.
+// Drums: 16 loop pads per bank (js/patterns.js); round button 4 flips AMEN / MACHINE.
 // Bass: 16 notes of the scale, bottom-left lowest.
 // Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +.
 
@@ -18,8 +18,9 @@ const quadrantOf = (row, col) => (row < 4 ? (col < 4 ? 'atmos' : 'lead') : (col 
 const padIndex = (row, col) => (3 - (row % 4)) * 4 + (col % 4);
 
 // Drum pads are numbered in reading order: top-left of the quadrant is 0.
-const drumIndex = (row, col) => (row - 4) * 4 + col;
-const patternLength = (p) => (p.type === 'amen' ? p.bars.length : Math.max(...Object.values(p.tracks).map((t) => t.length)) / 16);
+// Patterns have a global id: bank * 16 + pad.
+const drumId = (row, col) => state.bank * 16 + (row - 4) * 4 + col;
+const patternAt = (id) => (id === null || id === undefined ? null : DRUM_BANKS[id >> 4]?.pads[id & 15] ?? null);
 
 const BPM = { min: 60, max: 140, step: 5, start: 80 };
 
@@ -31,8 +32,8 @@ const degreeSemis = (d) => SCALE[d % SCALE.length] + 12 * Math.floor(d / SCALE.l
 const degreeHz = (d) => ROOT_HZ * 2 ** (degreeSemis(d) / 12);
 const degreeName = (d) => NOTE_NAMES[degreeSemis(d) % 12];
 
-const TOP = { play: 0, slower: 1, faster: 2 };
-const TOP_LABELS = ['▶', '−', '+', '4', '5', '6', '7', '8'];
+const TOP = { play: 0, slower: 1, faster: 2, bank: 3 };
+const TOP_LABELS = ['▶', '−', '+', 'B', '5', '6', '7', '8'];
 
 // Computer keyboard: four rows of eight keys = the bottom half of the grid (drums + bass).
 const KEY_ROWS = [
@@ -46,16 +47,18 @@ KEY_ROWS.forEach((codes, r) => codes.forEach((code, col) => KEYMAP.set(code, { t
 KEYMAP.set('Space', { type: 'top', col: TOP.play });
 KEYMAP.set('ArrowDown', { type: 'top', col: TOP.slower });
 KEYMAP.set('ArrowUp', { type: 'top', col: TOP.faster });
+KEYMAP.set('Enter', { type: 'top', col: TOP.bank });
 
 // ---- State --------------------------------------------------------------------
 const state = {
   bpm: BPM.start,
+  bank: 0,            // which drum bank the pads show (0 AMEN, 1 MACHINE)
   playing: false,
   beatFlash: false,  // true for the first 16th of each beat
   blink: false,      // toggles every 8th, for queued loop pads
   position: null,    // { bar, beat } of what you're hearing
   loop: {
-    active: null,      // index into DRUM_PADS, or null
+    active: null,      // pattern id (bank * 16 + pad), or null
     queued: undefined, // undefined = no change pending, null = stop, n = switch to n
     startBar: 0,
   },
@@ -73,6 +76,7 @@ const els = {
   bpm: document.getElementById('bpm'),
   pos: document.getElementById('position'),
   loop: document.getElementById('loop'),
+  bank: document.getElementById('bank'),
   latency: document.getElementById('status-latency'),
 };
 const padEls = new Map();
@@ -94,6 +98,7 @@ function ledFor(b) {
       case TOP.play: return state.playing ? (state.beatFlash ? COLOR.green : COLOR.greenDim) : COLOR.amberDim;
       case TOP.slower:
       case TOP.faster: return held ? COLOR.amber : COLOR.amberDim;
+      case TOP.bank: return state.bank === 0 ? COLOR.amber : COLOR.red;
       default: return COLOR.off;
     }
   }
@@ -102,8 +107,10 @@ function ledFor(b) {
   const q = quadrantOf(b.row, b.col);
   if (q === 'drums') {
     // Amen pads are amber, drum-machine pads red. Lit = playing, blinking = waiting for the bar.
-    const i = drumIndex(b.row, b.col);
-    const amen = DRUM_PADS[i].type === 'amen';
+    const i = drumId(b.row, b.col);
+    const pattern = patternAt(i);
+    if (!pattern) return COLOR.off;
+    const amen = pattern.type !== 'machine';
     const { active, queued } = state.loop;
     const pending = queued === i || (queued !== undefined && active === i);
     if (pending) return state.blink ? (amen ? COLOR.amber : COLOR.red) : COLOR.off;
@@ -129,8 +136,8 @@ function render() {
   els.pos.textContent = state.playing && state.position
     ? `${state.position.bar + 1}.${state.position.beat + 1}` : '—';
   const { active, queued } = state.loop;
-  let loopText = active === null ? 'off' : DRUM_PADS[active].label;
-  if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : DRUM_PADS[queued].label}`;
+  let loopText = active === null ? 'off' : patternAt(active).label;
+  if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : patternAt(queued).label}`;
   els.loop.textContent = loopText;
 }
 
@@ -157,7 +164,7 @@ function padLabel(b) {
   if (b.type === 'top') return TOP_LABELS[b.col];
   if (b.type === 'side') return 'ABCDEFGH'[b.row];
   const q = quadrantOf(b.row, b.col);
-  if (q === 'drums') return DRUM_PADS[drumIndex(b.row, b.col)].label;
+  if (q === 'drums') return patternAt(drumId(b.row, b.col))?.label ?? '';
   if (q === 'bass') return degreeName(padIndex(b.row, b.col));
   return '';
 }
@@ -170,7 +177,7 @@ function buildDevice() {
     const label = padLabel(b);
     if (b.type === 'grid') {
       el.dataset.quadrant = quadrantOf(b.row, b.col);
-      if (label) el.append(Object.assign(document.createElement('span'), { textContent: label }));
+      el.append(Object.assign(document.createElement('span'), { textContent: label }));
       el.setAttribute('aria-label', `${el.dataset.quadrant} ${label || 'pad'}`);
     } else {
       el.dataset.label = label;
@@ -198,6 +205,19 @@ function buildDevice() {
   }
 }
 
+// Drum pad labels change with the bank.
+function refreshLabels() {
+  for (let row = 4; row < 8; row++) {
+    for (let col = 0; col < 4; col++) {
+      const el = padEls.get(buttonKey({ type: 'grid', row, col }));
+      const label = padLabel({ type: 'grid', row, col });
+      el.querySelector('span').textContent = label;
+      el.setAttribute('aria-label', `drums ${label || 'empty pad'}`);
+    }
+  }
+  els.bank.textContent = DRUM_BANKS[state.bank].name;
+}
+
 // ---- Transport ------------------------------------------------------------------
 // Run a UI update when the audio actually reaches `time`, not when it's scheduled.
 function atTime(time, fn) {
@@ -212,11 +232,13 @@ function onStep({ step, bar, time }) {
     loop.startBar = bar;
   }
   if (loop.active !== null) {
-    const pattern = DRUM_PADS[loop.active];
-    const patternBar = (bar - loop.startBar) % patternLength(pattern);
+    const pattern = patternAt(loop.active);
+    const patternBar = (bar - loop.startBar) % patternBars(pattern);
+    // Amen and chop patterns are scheduled a whole bar at a time.
     if (pattern.type === 'amen') {
-      // Amen bars are scheduled a whole bar at a time.
       if (step === 0) engine.playAmenBar(pattern.bars[patternBar], time, state.bpm);
+    } else if (pattern.type === 'chop') {
+      if (step === 0) engine.playChopBar(pattern.bars[patternBar], time, state.bpm);
     } else {
       for (const [sound, track] of Object.entries(pattern.tracks)) {
         engine.kit.play(sound, track[(patternBar * 16 + step) % track.length], time);
@@ -259,6 +281,7 @@ function setTempo(bpm) {
 
 // Loop pads take effect on the next bar line, so they always land in time.
 function pressLoop(i) {
+  if (!patternAt(i)) return; // empty pad
   const loop = state.loop;
   if (loop.queued === i) loop.queued = undefined;          // cancel a pending switch
   else if (loop.active === i && loop.queued === undefined) loop.queued = null; // stop at next bar
@@ -278,9 +301,13 @@ function handleButton(b) {
       if (b.col === TOP.play) (state.playing ? stop : play)();
       if (b.col === TOP.slower) setTempo(state.bpm - BPM.step);
       if (b.col === TOP.faster) setTempo(state.bpm + BPM.step);
+      if (b.col === TOP.bank) {
+        state.bank = (state.bank + 1) % DRUM_BANKS.length;
+        refreshLabels();
+      }
     } else if (b.type === 'grid') {
       const q = quadrantOf(b.row, b.col);
-      if (q === 'drums' && b.pressed) pressLoop(drumIndex(b.row, b.col));
+      if (q === 'drums' && b.pressed) pressLoop(drumId(b.row, b.col));
       if (q === 'bass') {
         const index = padIndex(b.row, b.col);
         if (b.pressed) engine.bass.noteOn(key, degreeHz(index));

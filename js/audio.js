@@ -2,14 +2,11 @@
 // The break always plays "tape style": slower tempo = slower and lower, like a record.
 
 import { DrumSynth } from './drumsynth.js';
+import { BAR_STARTS, BREAK_END, AMEN_BPM, SLICES } from './amen.js';
 
-// ---- Amen timing ------------------------------------------------------------
-// Measured from samples/amen.wav (transient detection), in seconds.
-// The break is 4 bars and ends at 6.957 s; the rest of the file is silence.
-// The drummer speeds up slightly, so bars are 1.76 s down to 1.72 s long.
-const BAR_STARTS = [0, 1.7595, 3.5054, 5.2347];
-const BREAK_END = 6.957;
-const FADE = 0.004; // seconds — short fades at cuts to avoid clicks
+const FADE = 0.004;      // seconds — fade when one hit cuts off another
+const TAIL_FADE = 0.012; // seconds — fade when a slice reaches its natural end
+const PRE_ROLL = 0.002;  // start slices just before the transient so the attack is intact
 
 // Freeze a parameter at its current value from time t, so new ramps start smoothly.
 function hold(param, t) {
@@ -64,14 +61,13 @@ export class Engine {
     this.amen = await this.ctx.decodeAudioData(await res.arrayBuffer());
   }
 
-  // The break's original average tempo (~138 BPM).
   get amenBpm() {
-    return (16 * 60) / BREAK_END;
+    return AMEN_BPM;
   }
 
   // Start a chunk of the amen buffer at `when`, cutting off whatever else is
   // playing in the same choke group (like a mono sampler).
-  _play(group, offset, duration, when, rate) {
+  _play(group, offset, duration, when, rate, fadeOut = FADE) {
     const prev = this.voices[group];
     if (prev) {
       hold(prev.gain.gain, when);
@@ -85,7 +81,7 @@ export class Engine {
     const gain = this.ctx.createGain();
     const end = when + duration / rate;
     gain.gain.setValueAtTime(1, when);
-    gain.gain.setValueAtTime(1, end - FADE);
+    gain.gain.setValueAtTime(1, end - fadeOut);
     gain.gain.linearRampToValueAtTime(0, end);
     src.connect(gain).connect(this.master);
     src.start(when, offset);
@@ -100,24 +96,35 @@ export class Engine {
     return src;
   }
 
-  // Schedule one bar of an amen pattern starting at `when`.
-  // `refs` is 16 steps of [sourceBar, sourceStep] or null (see patterns.js).
-  // Runs of steps that follow on in the source play as one chunk, stretched so
-  // each source 16th lasts exactly one 16th at `bpm`. Bars are measured
-  // separately, so the drummer's tempo drift disappears.
-  playAmenBar(refs, when, bpm) {
+  // One bar (0–3) of the break as recorded, starting at `when`, stretched to
+  // last exactly one bar at `bpm`. Each bar is stretched separately, so the
+  // drummer's tempo drift disappears and the loop stays locked to the clock.
+  playAmenBar(bar, when, bpm) {
     if (!this.amen) return;
+    const start = BAR_STARTS[bar];
+    const end = bar + 1 < BAR_STARTS.length ? BAR_STARTS[bar + 1] : BREAK_END;
+    this.loopSources.add(this._play('loop', start, end - start, when, (end - start) / (240 / bpm)));
+  }
+
+  // One bar of a chop pattern (see patterns.js), e.g. 'K.c.S.cgc.k.s.c.'.
+  // Each letter starts that slice exactly on its 16th; it rings until the next
+  // letter or '-', or until its natural end in the recording.
+  playChopBar(bar, when, bpm) {
+    if (!this.amen) return;
+    const rate = bpm / AMEN_BPM; // same tape pitch as the full break
     const stepDur = 60 / bpm / 4;
-    for (let i = 0; i < refs.length;) {
-      if (!refs[i]) { i++; continue; }
-      const [bar, step] = refs[i];
-      let n = 1;
-      while (refs[i + n] && refs[i + n][0] === bar && refs[i + n][1] === step + n) n++;
-      const barStart = BAR_STARTS[bar];
-      const srcStep = ((bar + 1 < BAR_STARTS.length ? BAR_STARTS[bar + 1] : BREAK_END) - barStart) / 16;
-      const src = this._play('loop', barStart + step * srcStep, n * srcStep, when + i * stepDur, srcStep / stepDur);
+    for (let i = 0; i < bar.length; i++) {
+      const slice = SLICES[bar[i]];
+      if (!slice) continue;
+      let next = i + 1;
+      while (next < bar.length && bar[next] === '.') next++;
+      const slot = (next - i) * stepDur;
+      const natural = slice.len / rate;
+      const dur = Math.min(slot, natural);
+      const pre = Math.min(PRE_ROLL, slice.start); // the first kick has no audio before it
+      const src = this._play('loop', slice.start - pre, dur * rate, when + i * stepDur - pre / rate, rate,
+        natural <= slot ? TAIL_FADE : FADE);
       this.loopSources.add(src);
-      i += n;
     }
   }
 

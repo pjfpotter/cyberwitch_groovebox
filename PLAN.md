@@ -34,10 +34,13 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 | **Top**    | Atmos  | Lead  |
 | **Bottom** | Drums  | Bass  |
 
-- **Drums:** 16 loop pads (defined in `js/patterns.js`). Top two rows: the
-  amen (full break, bars 1/3/4, and re-edits: half-time, 3+3+2, double, fill).
-  Bottom two rows: a synthesised 80s drum machine (gated snare, metallic
-  clank, etc.). Loops switch on the next bar.
+- **Drums:** 16 loop pads per bank (defined in `js/patterns.js`); round
+  button 4 flips banks.
+  - **AMEN:** the break as recorded (full, bars 1/3/4), then chopped
+    patterns built the Five Dot Loft way: a kick/snare template filled with
+    single amen hits, each starting exactly on its 16th (P1–P10, HALF, FILL).
+  - **MACHINE:** synthesised 80s drum machine (8 patterns, 8 free pads).
+  - Loops switch on the next bar.
 - **Bass:** 16 scale notes, mono synth with glide, saw + filter.
 - **Atmos:** pads latch drones on/off; hold to sweep.
 - **Lead:** Gunship-style arpeggiator — a steady 16th pulse; pads change the
@@ -64,6 +67,8 @@ New ideas go here, not into the current milestone.
 - Saving / loading setups
 - Odd meters (13/16, Terminator-style)
 - Use the groove in `samples/amen.mid` to trigger a different (synthesised) drum kit
+- Reversed amen slices (the video uses them for variety)
+- More breaks from your own WAVs, measured like the amen
 - Dedicated finger-drumming mode
 - Gated reverb
 - Support for the newer RGB Launchpad (Mini MK3)

@@ -52,7 +52,7 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 
 - [x] **v0.0 — latency test:** Launchpad connects; pad press makes a sound and
       lights up. **Decided:** pads play live.
-- [ ] **v0.1 — jam-ready 🎯:** drums (16 loops: amen + re-edits + drum
+- [x] **v0.1 — jam-ready 🎯:** drums (16 loops: amen + re-edits + drum
       machine) and bass, play/stop, tempo, on-screen grid.
 - [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO.
 - [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four quadrants.

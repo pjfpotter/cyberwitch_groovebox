@@ -7,7 +7,11 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 ## Decisions
 
 - **Tech:** one web page, plain JavaScript, Web Audio + Web MIDI. No build step.
-  Chromium on Xubuntu. Hosted on GitHub Pages.
+  Google Chrome (`.deb`) on Xubuntu — snap Chromium can't do Web MIDI.
+  Hosted on GitHub Pages.
+- **Pads play live** (v0.0 test: latency is fine for finger drumming on wired
+  speakers; Bluetooth is too laggy). Loop launches snap to the next bar, as on
+  any groovebox.
 - **Playable without a Launchpad:** on-screen 8×8 grid that mirrors the
   Launchpad's LEDs; mouse and keyboard work too.
 - **Global:** 4/4 time, 80 BPM default (range 60–140), one key and scale for
@@ -39,8 +43,8 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
 
 ## Milestones
 
-- [ ] **v0.0 — latency test:** Launchpad connects; pad press makes a sound and
-      lights up. **Decision point:** do pads play live, or quantise to the grid?
+- [x] **v0.0 — latency test:** Launchpad connects; pad press makes a sound and
+      lights up. **Decided:** pads play live.
 - [ ] **v0.1 — shareable 🎯:** drums (amen loops + slices) and bass, play/stop,
       tempo, on-screen grid, live GitHub Pages link.
 - [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO.

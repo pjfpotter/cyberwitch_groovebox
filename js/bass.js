@@ -54,7 +54,7 @@ export const BASS_PATCHES = [
 const BASE_HZ = 55; // filter settings are written for A1
 const MAX_SAWS = 3;
 
-function pulseWave(ctx, width) {
+export function pulseWave(ctx, width) {
   const n = 64;
   const real = new Float32Array(n);
   const imag = new Float32Array(n);

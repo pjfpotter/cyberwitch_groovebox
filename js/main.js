@@ -4,20 +4,24 @@ import { Launchpad, COLOR, buttonKey } from './launchpad.js';
 import { DRUM_BANKS, patternBars, BASS_PATTERNS, BASS_STEPS } from './patterns.js';
 import { ATMOS_PADS } from './atmos.js';
 import { BASS_PATCHES } from './bass.js';
+import { LEAD_PATCHES, ARP_PATTERNS } from './lead.js';
 
 // ---- Layout -----------------------------------------------------------------
 // Quadrants (rows 0–3 are the top half, cols 0–3 the left half):
-//   Atmos | Lead      (lead: v0.3)
+//   Atmos | Lead
 //   Drums | Bass
 //
 // Atmos: top 8 pads = chords (one at a time), bottom 8 = layers (stack freely).
 //   Press = on (and sweeps open while held). Tap a playing pad = off.
 //   Bass and atmos pads both brighten the longer they're held.
+// Lead: an arpeggiator. Top 8 pads = chords (same as atmos; press = arp plays it,
+//   hold = brighter, tap = stop; atmos chord pads also steer it while it runs),
+//   then 4 arp patterns, then RATE / OCT / GATE / ECHO.
 // Drums: 16 loop pads per bank (js/patterns.js); round button 4 flips AMEN / MACHINE.
 // Bass: 16 notes of the scale, bottom-left lowest. With a bass pattern on (side F),
 //   a pad sets the pattern's note instead and latches; tap it again to stop.
 // Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +, 4 drum bank.
-// Side buttons: A atmos LFO, B atmos all off, F bass pattern (off → 8THS → … → off),
+// Side buttons: A atmos LFO, B atmos all off, C lead LFO, D lead patch, F bass pattern (off → 8THS → … → off),
 //   G bass LFO (LFOs: off → slow → fast), H bass patch (BRASS → PLUCK → REESE → FM).
 
 const quadrantOf = (row, col) => (row < 4 ? (col < 4 ? 'atmos' : 'lead') : (col < 4 ? 'drums' : 'bass'));
@@ -27,9 +31,10 @@ const padIndex = (row, col) => (3 - (row % 4)) * 4 + (col % 4);
 
 // Drum and atmos pads are numbered in reading order: top-left of the quadrant is 0.
 const atmosIndex = (row, col) => row * 4 + col;
+const leadIndex = (row, col) => row * 4 + col - 4;
 const TAP = 300; // ms: a press shorter than this on a playing atmos pad turns it off
 
-const SIDE = { atmosLfo: 0, atmosOff: 1, bassPattern: 5, bassLfo: 6, bassPatch: 7 };
+const SIDE = { atmosLfo: 0, atmosOff: 1, leadLfo: 2, leadPatch: 3, bassPattern: 5, bassLfo: 6, bassPatch: 7 };
 const PATCH_COLORS = [COLOR.green, COLOR.amber, COLOR.red, COLOR.yellow]; // side H, per bass patch
 // Patterns have a global id: bank * 16 + pad.
 const drumId = (row, col) => state.bank * 16 + (row - 4) * 4 + col;
@@ -40,6 +45,8 @@ const BPM = { min: 60, max: 140, step: 5, start: 80 };
 // A natural minor from A1. Key/scale selection comes later (one global setting).
 const SCALE = [0, 2, 3, 5, 7, 8, 10];
 const ROOT_HZ = 55; // A1
+const LEAD_ROOT_HZ = 220; // arp chords sit an octave above the atmos voicings (A3)
+const LEAD_SETTINGS = ['RATE', 'OCT', 'GATE', 'ECHO']; // lead pads 12–15
 const NOTE_NAMES = ['A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'];
 const degreeSemis = (d) => { const n = SCALE.length, o = Math.floor(d / n); return SCALE[d - o * n] + 12 * o; };
 const degreeHz = (d) => ROOT_HZ * 2 ** (degreeSemis(d) / 12);
@@ -83,7 +90,17 @@ const state = {
     layers: new Set(),   // indexes into ATMOS_PADS
     press: new Map(),    // pad index → { at, wasOn } for the press in progress
   },
-  lfo: { atmos: 0, bass: 0 }, // 0 off, 1 slow, 2 fast
+  lfo: { atmos: 0, bass: 0, lead: 0 }, // 0 off, 1 slow, 2 fast
+  lead: {
+    chord: null,       // index into ATMOS_PADS (0–7), or null = arp off
+    pattern: 0,        // index into ARP_PATTERNS
+    rate: 1,           // 1 = 16ths, 2 = 8ths
+    octaves: 1,        // 1–3
+    long: false,       // gate: short and punchy, or long and smooth
+    echo: true,
+    patch: 0,          // index into LEAD_PATCHES
+    press: new Map(),  // chord pad → { at, wasOn }
+  },
   bassPatch: 0,              // index into BASS_PATCHES
   bassSeq: { pattern: 0, root: null }, // pattern: 0 off, n = BASS_PATTERNS[n - 1]; root: pad index
 };
@@ -103,6 +120,7 @@ const els = {
   latency: document.getElementById('status-latency'),
   bassPatch: document.getElementById('bass-patch'),
   bassPattern: document.getElementById('bass-pattern'),
+  lead: document.getElementById('status-lead'),
 };
 const padEls = new Map();
 
@@ -133,6 +151,8 @@ function ledFor(b) {
     if (b.row === SIDE.atmosOff) return atmosAnyOn() ? COLOR.redDim : COLOR.off;
     if (b.row === SIDE.bassLfo) return lfoLed(state.lfo.bass, COLOR.greenDim, COLOR.green);
     if (b.row === SIDE.bassPatch) return PATCH_COLORS[state.bassPatch];
+    if (b.row === SIDE.leadLfo) return lfoLed(state.lfo.lead, COLOR.redDim, COLOR.red);
+    if (b.row === SIDE.leadPatch) return PATCH_COLORS[state.lead.patch];
     if (b.row === SIDE.bassPattern) {
       const n = state.bassSeq.pattern;
       return n ? PATCH_COLORS[(n - 1) % PATCH_COLORS.length] : COLOR.off;
@@ -165,7 +185,17 @@ function ledFor(b) {
     if (held || state.bassSeq.root === padIndex(b.row, b.col)) return COLOR.green;
     return padIndex(b.row, b.col) % SCALE.length === 0 ? ROOT_GREEN : COLOR.greenDim;
   }
-  return COLOR.off; // lead: coming in v0.3
+  if (q === 'lead') {
+    // Chords green (bright = the arp is playing it), patterns red, settings amber.
+    const i = leadIndex(b.row, b.col);
+    const L = state.lead;
+    if (i < 8) return held ? COLOR.yellow : L.chord === i ? COLOR.green : COLOR.greenDim;
+    if (i < 12) return L.pattern === i - 8 ? COLOR.red : COLOR.redDim;
+    const on = [L.rate === 2, L.octaves > 1, L.long, L.echo][i - 12];
+    if (i === 13 && L.octaves === 3) return COLOR.yellow;
+    return on ? COLOR.amber : COLOR.amberDim;
+  }
+  return COLOR.off;
 }
 
 const atmosPadOn = (i) => (ATMOS_PADS[i].chord ? state.atmos.chord === i : state.atmos.layers.has(i));
@@ -187,6 +217,8 @@ function render() {
   if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : patternAt(queued).label}`;
   els.loop.textContent = loopText;
   els.bassPatch.textContent = BASS_PATCHES[state.bassPatch].name;
+  const L = state.lead;
+  els.lead.textContent = `${L.chord === null ? 'off' : ATMOS_PADS[L.chord].label} · ${ARP_PATTERNS[L.pattern].name} · ${LEAD_PATCHES[L.patch].name} · ${L.rate === 1 ? '16ths' : '8ths'}, ${L.octaves} oct, ${L.long ? 'long' : 'short'}, echo ${L.echo ? 'on' : 'off'}`;
   const seq = state.bassSeq;
   els.bassPattern.textContent = seq.pattern ? `${BASS_PATTERNS[seq.pattern - 1].name}${seq.root === null ? ' (press a bass pad)' : ` on ${degreeName(seq.root)}`}` : 'off (live)';
 }
@@ -217,6 +249,13 @@ function padLabel(b) {
   if (q === 'drums') return patternAt(drumId(b.row, b.col))?.label ?? '';
   if (q === 'bass') return degreeName(padIndex(b.row, b.col));
   if (q === 'atmos') return ATMOS_PADS[atmosIndex(b.row, b.col)].label;
+  if (q === 'lead') {
+    const i = leadIndex(b.row, b.col);
+    if (i < 8) return ATMOS_PADS[i].label;
+    if (i < 12) return ARP_PATTERNS[i - 8].name;
+    const L = state.lead;
+    return [L.rate === 1 ? '16TH' : '8TH', `OCT${L.octaves}`, L.long ? 'LONG' : 'SHRT', 'ECHO'][i - 12];
+  }
   return '';
 }
 
@@ -256,14 +295,15 @@ function buildDevice() {
   }
 }
 
-// Drum pad labels change with the bank.
+// Drum pad labels change with the bank; lead setting labels show their value.
 function refreshLabels() {
-  for (let row = 4; row < 8; row++) {
-    for (let col = 0; col < 4; col++) {
-      const el = padEls.get(buttonKey({ type: 'grid', row, col }));
-      const label = padLabel({ type: 'grid', row, col });
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const b = { type: 'grid', row, col };
+      const el = padEls.get(buttonKey(b));
+      const label = padLabel(b);
       el.querySelector('span').textContent = label;
-      el.setAttribute('aria-label', `drums ${label || 'empty pad'}`);
+      el.setAttribute('aria-label', `${quadrantOf(row, col)} ${label || 'empty pad'}`);
     }
   }
   els.bank.textContent = DRUM_BANKS[state.bank].name;
@@ -298,6 +338,7 @@ function onStep({ step, bar, time }) {
   }
   engine.atmos.onStep(step, time);
   playBassStep(bar * 16 + step, time);
+  playArpStep(bar * 16 + step, time);
   if (step % 2 === 0) {
     atTime(time, () => {
       if (!state.playing) return;
@@ -323,6 +364,19 @@ function playBassStep(n, time) {
   engine.bass.playNote(degreeHz(degree), time, len * (60 / state.bpm / 4) * gate);
 }
 
+// Arpeggiator: on every pulse (16th or 8th), the next chord tone in the pattern.
+// It counts from the clock, so changing chord never breaks the pulse.
+function playArpStep(n, time) {
+  const L = state.lead;
+  if (L.chord === null || n % L.rate) return;
+  const chord = [...ATMOS_PADS[L.chord].chord].sort((a, b) => a - b);
+  const tones = [];
+  for (let o = 0; o < L.octaves; o++) tones.push(...chord.map((s) => s + 12 * o));
+  const semis = tones[ARP_PATTERNS[L.pattern].index(n / L.rate, tones.length)];
+  const pulse = (60 / state.bpm / 4) * L.rate;
+  engine.lead.playNote(LEAD_ROOT_HZ * 2 ** (semis / 12), time, pulse * (L.long ? 0.95 : 0.5));
+}
+
 function play() {
   if (state.playing) return;
   state.playing = true;
@@ -338,6 +392,7 @@ function stop() {
   state.loop.active = null;
   state.loop.queued = undefined;
   state.bassSeq.root = null;
+  state.lead.chord = null;
   state.beatFlash = false;
   render();
 }
@@ -358,6 +413,33 @@ function pressLoop(i) {
   if (!state.playing) play();
 }
 
+// Lead pads. Chords work like atmos pads: press = the arp plays it (starting the
+// clock if needed), hold = brighter, quick tap on the playing chord = stop.
+function pressLead(i, pressed) {
+  const L = state.lead;
+  if (i < 8) {
+    if (pressed) {
+      L.press.set(i, { at: performance.now(), wasOn: L.chord === i });
+      L.chord = i;
+      engine.lead.holdStart();
+      if (!state.playing) play();
+      return;
+    }
+    const press = L.press.get(i);
+    L.press.delete(i);
+    if (!L.press.size) engine.lead.holdEnd();
+    if (press?.wasOn && performance.now() - press.at < TAP && L.chord === i) L.chord = null;
+    return;
+  }
+  if (!pressed) return;
+  if (i < 12) L.pattern = i - 8;
+  else if (i === 12) L.rate = L.rate === 1 ? 2 : 1;
+  else if (i === 13) L.octaves = (L.octaves % 3) + 1;
+  else if (i === 14) L.long = !L.long;
+  else if (i === 15) engine.lead.setEcho((L.echo = !L.echo));
+  refreshLabels();
+}
+
 // Atmos pads: press turns a pad on and sweeps it open while held; release eases
 // it back. A quick tap on a pad that was already playing turns it off.
 function pressAtmos(i, pressed) {
@@ -371,6 +453,7 @@ function pressAtmos(i, pressed) {
       if (pad.chord) {
         engine.atmos.chord(pad.chord);
         a.chord = i;
+        if (state.lead.chord !== null) state.lead.chord = i; // the arp follows atmos chords
       } else {
         engine.atmos.layer(pad.layer, true);
         a.layers.add(i);
@@ -423,6 +506,14 @@ function handleButton(b) {
         seq.pattern = (seq.pattern + 1) % (BASS_PATTERNS.length + 1);
         if (!seq.pattern) seq.root = null;
       }
+      if (b.row === SIDE.leadLfo) {
+        state.lfo.lead = (state.lfo.lead + 1) % 3;
+        engine.lead.setLfo(state.lfo.lead);
+      }
+      if (b.row === SIDE.leadPatch) {
+        state.lead.patch = (state.lead.patch + 1) % LEAD_PATCHES.length;
+        engine.lead.setPatch(state.lead.patch);
+      }
       if (b.row === SIDE.bassPatch) {
         state.bassPatch = (state.bassPatch + 1) % BASS_PATCHES.length;
         engine.bass.setPatch(state.bassPatch);
@@ -436,6 +527,7 @@ function handleButton(b) {
       const q = quadrantOf(b.row, b.col);
       if (q === 'drums' && b.pressed) pressLoop(drumId(b.row, b.col));
       if (q === 'atmos') pressAtmos(atmosIndex(b.row, b.col), b.pressed);
+      if (q === 'lead') pressLead(leadIndex(b.row, b.col), b.pressed);
       if (q === 'bass' && state.bassSeq.pattern) {
         // Pattern mode: pads latch the pattern's note; tap the playing one to stop.
         const index = padIndex(b.row, b.col);

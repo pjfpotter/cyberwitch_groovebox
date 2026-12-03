@@ -49,10 +49,13 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
   detuned-saw brass pad); bottom 8 are stackable layers: SUB, DRONE,
   STRINGS (follows the chord), METAL, SWEEP (auto filter sweep), CHOIR (vowel pad), BELLS (random notes in
   key), RISE (4-bar noise riser). Press = on, hold = sweep open, tap = off.
-- **Lead:** Gunship-style arpeggiator — a steady 16th pulse; pads change the
-  chord under it.
+- **Lead:** Gunship-style arpeggiator — a steady pulse; pads change the chord
+  under it. Top 8 pads: the atmos chords (atmos chord pads steer it too while
+  it runs). Row 3: UP, UPDN, PEDL, SKIP. Row 4: 16TH/8TH, OCT1–3, SHRT/LONG,
+  ECHO. Side C lead LFO, D lead patch (GHOST, JUNO, GLASS, SOFT).
 - **Round buttons:** top 1–4: play/stop, tempo −/+, drum bank (5–8 free:
-  key/scale later). Side: A atmos LFO, B atmos all off, G bass LFO,
+  key/scale later). Side: A atmos LFO, B atmos all off, C lead LFO, D lead patch,
+  G bass LFO,
   F bass pattern, H bass patch (LFOs cycle off → slow → fast).
 - **Shared effects:** hall reverb and a tempo-synced dotted-8th echo.
 
@@ -62,9 +65,10 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
       lights up. **Decided:** pads play live.
 - [x] **v0.1 — jam-ready 🎯:** drums (16 loops: amen + re-edits + drum
       machine) and bass, play/stop, tempo, on-screen grid.
-- [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO. *(round 3: bass patterns, A minor, STRINGS
-      quieter — needs a listen)*
-- [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four quadrants.
+- [x] **v0.2:** atmos quadrant, hold gesture, slow LFOs; new bass synth (ladder
+      filter, 4 patches) and bass pattern generator.
+- [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four
+      quadrants. *(built — needs a listen)*
 - [ ] **Share it:** live GitHub Pages link — whenever you're ready (not blocking
       any milestone).
 
@@ -81,4 +85,5 @@ New ideas go here, not into the current milestone.
 - Dedicated finger-drumming mode
 - Gated reverb
 - Support for the newer RGB Launchpad (Mini MK3)
+- Playable lead melody (notes, not just the arp)
 - Port a real open-source synth to the browser (e.g. OB-Xd or Dexed as WebAssembly)

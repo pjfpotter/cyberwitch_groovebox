@@ -1,10 +1,11 @@
-// Audio engine: master bus and the amen break; owns the drum machine, bass and atmos.
+// Audio engine: master bus and the amen break; owns the drum machine, bass, atmos and lead.
 // The break always plays "tape style": slower tempo = slower and lower, like a record.
 
 import { DrumSynth } from './drumsynth.js';
 import { Fx } from './fx.js';
 import { Atmos } from './atmos.js';
 import { Bass } from './bass.js';
+import { Lead } from './lead.js';
 import { hold } from './util.js';
 import { BAR_STARTS, BREAK_END, AMEN_BPM, SLICES } from './amen.js';
 
@@ -41,12 +42,14 @@ export class Engine {
     this.kit = new DrumSynth(this.ctx, this.master, this.fx.hall);
     this.bass = null; // created in init(), once the filter worklet has loaded
     this.atmos = new Atmos(this.ctx, { out: this.master, hall: this.fx.hall, delay: this.fx.delay });
+    this.lead = new Lead(this.ctx, { out: this.master, hall: this.fx.hall, delay: this.fx.delay });
   }
 
   // Everything tempo-synced (echo, LFOs, sweeps) follows the clock.
   setTempo(bpm) {
     this.fx.setTempo(bpm);
     this.atmos.setTempo(bpm);
+    this.lead.setTempo(bpm);
     this.bass?.setTempo(bpm);
   }
 

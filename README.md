@@ -42,7 +42,8 @@ Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
 - `js/main.js` — layout, controls, LEDs
 - `js/patterns.js` — the drum patterns, two banks of 16 (plain data: edit to make your own)
 - `js/amen.js` — measured bar and hit positions in the amen recording
-- `js/audio.js` — master bus, amen playback, bass synth
+- `js/audio.js` — master bus, amen playback
+- `js/bass.js` — bass synth and its four patches; `js/ladder-worklet.js` — its Moog-style ladder filter
 - `js/drumsynth.js` — synthesised drum kit and its gated reverb
 - `js/atmos.js` — atmos chords and layers
 - `js/fx.js` — shared hall reverb and tempo-synced echo

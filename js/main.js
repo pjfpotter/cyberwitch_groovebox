@@ -3,6 +3,7 @@ import { Clock } from './clock.js';
 import { Launchpad, COLOR, buttonKey } from './launchpad.js';
 import { DRUM_BANKS, patternBars } from './patterns.js';
 import { ATMOS_PADS } from './atmos.js';
+import { BASS_PATCHES } from './bass.js';
 
 // ---- Layout -----------------------------------------------------------------
 // Quadrants (rows 0–3 are the top half, cols 0–3 the left half):
@@ -15,7 +16,8 @@ import { ATMOS_PADS } from './atmos.js';
 // Drums: 16 loop pads per bank (js/patterns.js); round button 4 flips AMEN / MACHINE.
 // Bass: 16 notes of the scale, bottom-left lowest.
 // Top round buttons: 1 play/stop, 2 tempo −, 3 tempo +, 4 drum bank.
-// Side buttons: A atmos LFO, B atmos all off, G bass LFO (LFOs: off → slow → fast).
+// Side buttons: A atmos LFO, B atmos all off, G bass LFO (LFOs: off → slow → fast),
+//   H bass patch (BRASS → PLUCK → REESE → FM).
 
 const quadrantOf = (row, col) => (row < 4 ? (col < 4 ? 'atmos' : 'lead') : (col < 4 ? 'drums' : 'bass'));
 
@@ -26,7 +28,8 @@ const padIndex = (row, col) => (3 - (row % 4)) * 4 + (col % 4);
 const atmosIndex = (row, col) => row * 4 + col;
 const TAP = 300; // ms: a press shorter than this on a playing atmos pad turns it off
 
-const SIDE = { atmosLfo: 0, atmosOff: 1, bassLfo: 6 };
+const SIDE = { atmosLfo: 0, atmosOff: 1, bassLfo: 6, bassPatch: 7 };
+const PATCH_COLORS = [COLOR.green, COLOR.amber, COLOR.red, COLOR.yellow]; // side H, per bass patch
 // Patterns have a global id: bank * 16 + pad.
 const drumId = (row, col) => state.bank * 16 + (row - 4) * 4 + col;
 const patternAt = (id) => (id === null || id === undefined ? null : DRUM_BANKS[id >> 4]?.pads[id & 15] ?? null);
@@ -78,6 +81,7 @@ const state = {
     press: new Map(),    // pad index → { at, wasOn } for the press in progress
   },
   lfo: { atmos: 0, bass: 0 }, // 0 off, 1 slow, 2 fast
+  bassPatch: 0,              // index into BASS_PATCHES
 };
 
 let engine = null;
@@ -93,6 +97,7 @@ const els = {
   loop: document.getElementById('loop'),
   bank: document.getElementById('bank'),
   latency: document.getElementById('status-latency'),
+  bassPatch: document.getElementById('bass-patch'),
 };
 const padEls = new Map();
 
@@ -122,6 +127,7 @@ function ledFor(b) {
     if (b.row === SIDE.atmosLfo) return lfoLed(state.lfo.atmos, COLOR.amberDim, COLOR.amber);
     if (b.row === SIDE.atmosOff) return atmosAnyOn() ? COLOR.redDim : COLOR.off;
     if (b.row === SIDE.bassLfo) return lfoLed(state.lfo.bass, COLOR.greenDim, COLOR.green);
+    if (b.row === SIDE.bassPatch) return PATCH_COLORS[state.bassPatch];
     return COLOR.off;
   }
 
@@ -171,6 +177,7 @@ function render() {
   let loopText = active === null ? 'off' : patternAt(active).label;
   if (queued !== undefined) loopText += ` → ${queued === null ? 'off' : patternAt(queued).label}`;
   els.loop.textContent = loopText;
+  els.bassPatch.textContent = BASS_PATCHES[state.bassPatch].name;
 }
 
 // Mirror an LED colour on the on-screen device.
@@ -384,6 +391,10 @@ function handleButton(b) {
         state.lfo.bass = (state.lfo.bass + 1) % 3;
         engine.bass.setLfo(state.lfo.bass);
       }
+      if (b.row === SIDE.bassPatch) {
+        state.bassPatch = (state.bassPatch + 1) % BASS_PATCHES.length;
+        engine.bass.setPatch(state.bassPatch);
+      }
       if (b.row === SIDE.atmosOff) {
         engine.atmos.allOff();
         state.atmos.chord = null;
@@ -426,6 +437,7 @@ async function start() {
   els.start.disabled = true;
   engine = new Engine();
   await engine.resume();
+  await engine.init();
   clock = new Clock(engine.ctx, onStep);
   engine.setTempo(state.bpm);
   engine.atmos.onAutoOff = (layer) => { // RISE ends by itself after 4 bars

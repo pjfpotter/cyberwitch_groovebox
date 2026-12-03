@@ -1,10 +1,11 @@
-// Audio engine: master bus, the amen break, the drum machine and the bass synth.
+// Audio engine: master bus and the amen break; owns the drum machine, bass and atmos.
 // The break always plays "tape style": slower tempo = slower and lower, like a record.
 
 import { DrumSynth } from './drumsynth.js';
 import { Fx } from './fx.js';
 import { Atmos } from './atmos.js';
-import { hold, lfoRate } from './util.js';
+import { Bass } from './bass.js';
+import { hold } from './util.js';
 import { BAR_STARTS, BREAK_END, AMEN_BPM, SLICES } from './amen.js';
 
 const FADE = 0.004;      // seconds — fade when one hit cuts off another
@@ -38,7 +39,7 @@ export class Engine {
     this.loopSources = new Set();
     this.fx = new Fx(this.ctx, this.master);
     this.kit = new DrumSynth(this.ctx, this.master, this.fx.hall);
-    this.bass = new Bass(this.ctx, this.master);
+    this.bass = null; // created in init(), once the filter worklet has loaded
     this.atmos = new Atmos(this.ctx, { out: this.master, hall: this.fx.hall, delay: this.fx.delay });
   }
 
@@ -46,7 +47,19 @@ export class Engine {
   setTempo(bpm) {
     this.fx.setTempo(bpm);
     this.atmos.setTempo(bpm);
-    this.bass.setTempo(bpm);
+    this.bass?.setTempo(bpm);
+  }
+
+  // Loads the bass's ladder filter (an AudioWorklet); falls back to a plain filter.
+  async init() {
+    let ladder = true;
+    try {
+      await this.ctx.audioWorklet.addModule(new URL('./ladder-worklet.js', import.meta.url));
+    } catch (err) {
+      console.warn('Ladder filter unavailable, using a plain lowpass', err);
+      ladder = false;
+    }
+    this.bass = new Bass(this.ctx, this.master, { ladder });
   }
 
   async resume() {
@@ -137,121 +150,5 @@ export class Engine {
     }
     this.loopSources.clear();
     this.voices.loop = null;
-  }
-}
-
-// ---- Bass -------------------------------------------------------------------
-// Mono synth: two detuned saws + a sub square, through two stacked lowpass
-// filters with an envelope. Legato notes glide instead of retriggering.
-// Last-note priority: releasing a pad falls back to the note still held.
-// Hold gesture: the longer a note is held, the further the filter opens.
-// LFO (side button G): slow filter movement, off / 2 bars / half a bar.
-export class Bass {
-  constructor(ctx, out) {
-    this.ctx = ctx;
-    this.held = []; // [{ id, freq }], most recent last
-
-    const mkOsc = (type, detune) => {
-      const o = ctx.createOscillator();
-      o.type = type;
-      o.detune.value = detune;
-      o.start();
-      return o;
-    };
-    this.oscs = [mkOsc('sawtooth', -7), mkOsc('sawtooth', 7)];
-    this.sub = mkOsc('square', 0);
-    this.subGain = ctx.createGain();
-    this.subGain.gain.value = 0.35;
-
-    this.filters = [0, 1].map((i) => {
-      const f = ctx.createBiquadFilter();
-      f.type = 'lowpass';
-      f.Q.value = i === 0 ? 7 : 0.7;
-      f.frequency.value = 200;
-      return f;
-    });
-    this.amp = ctx.createGain();
-    this.amp.gain.value = 0;
-    const level = ctx.createGain();
-    level.gain.value = 0.32;
-
-    // LFO → filter detune (in cents, so it moves in musical steps).
-    this.lfo = ctx.createOscillator();
-    this.lfoDepth = ctx.createGain();
-    this.lfoDepth.gain.value = 0;
-    this.lfo.connect(this.lfoDepth);
-    for (const f of this.filters) this.lfoDepth.connect(f.detune);
-    this.lfo.start();
-    this.lfoMode = 0;
-    this.bpm = 80;
-
-    for (const o of this.oscs) o.connect(this.filters[0]);
-    this.sub.connect(this.subGain).connect(this.filters[0]);
-    this.filters[0].connect(this.filters[1]).connect(this.amp).connect(level).connect(out);
-  }
-
-  _setPitch(freq, glide) {
-    const now = this.ctx.currentTime;
-    const params = [...this.oscs.map((o) => o.frequency), this.sub.frequency];
-    params.forEach((p, i) => {
-      const f = i === params.length - 1 ? freq / 2 : freq; // sub an octave down
-      hold(p, now);
-      if (glide) p.setTargetAtTime(f, now, 0.03);
-      else p.setValueAtTime(f, now);
-    });
-  }
-
-  _trigger() {
-    const now = this.ctx.currentTime;
-    const a = this.amp.gain;
-    hold(a, now);
-    a.linearRampToValueAtTime(1, now + 0.005);
-    a.setTargetAtTime(0.75, now + 0.005, 0.15); // decay to sustain
-
-    for (const f of this.filters) {
-      const p = f.frequency;
-      hold(p, now);
-      p.linearRampToValueAtTime(2400, now + 0.004);
-      p.setTargetAtTime(320, now + 0.004, 0.12);
-      p.setTargetAtTime(2600, now + 0.6, 2.2); // hold to swell: brighter the longer it's held
-    }
-  }
-
-  setLfo(mode) {
-    this.lfoMode = mode;
-    this.setTempo(this.bpm);
-    const now = this.ctx.currentTime;
-    hold(this.lfoDepth.gain, now);
-    this.lfoDepth.gain.setTargetAtTime(mode ? 1400 : 0, now, 0.2);
-  }
-
-  setTempo(bpm) {
-    this.bpm = bpm;
-    this.lfo.frequency.setTargetAtTime(lfoRate(bpm, this.lfoMode === 2 ? 0.5 : 2), this.ctx.currentTime, 0.05);
-  }
-
-  _release() {
-    const now = this.ctx.currentTime;
-    hold(this.amp.gain, now);
-    this.amp.gain.setTargetAtTime(0, now, 0.07);
-    for (const f of this.filters) {
-      hold(f.frequency, now);
-      f.frequency.setTargetAtTime(200, now, 0.1);
-    }
-  }
-
-  noteOn(id, freq) {
-    const legato = this.held.length > 0;
-    this.held = this.held.filter((n) => n.id !== id);
-    this.held.push({ id, freq });
-    this._setPitch(freq, legato);
-    if (!legato) this._trigger();
-  }
-
-  noteOff(id) {
-    const wasTop = this.held.length && this.held[this.held.length - 1].id === id;
-    this.held = this.held.filter((n) => n.id !== id);
-    if (!this.held.length) this._release();
-    else if (wasTop) this._setPitch(this.held[this.held.length - 1].freq, true);
   }
 }

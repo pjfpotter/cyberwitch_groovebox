@@ -39,3 +39,29 @@ export class Fx {
     this.delayNode.delayTime.setTargetAtTime(dottedEighth, this.ctx.currentTime, 0.05);
   }
 }
+
+// Ensemble chorus: a few slowly wobbling short delays spread across the
+// stereo field (the Juno / string-machine trick). Low end stays dry and centred.
+export function chorus(ctx, { rates = [0.5, 0.8], depth = 0.002, delay = 0.012, highpass = 180 } = {}) {
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = highpass;
+  input.connect(hp);
+  const lfos = rates.map((rate, i) => {
+    const d = ctx.createDelay(0.1);
+    d.delayTime.value = delay + i * 0.003;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = rate;
+    const amount = ctx.createGain();
+    amount.gain.value = depth;
+    lfo.connect(amount).connect(d.delayTime);
+    lfo.start();
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = rates.length > 1 ? (i / (rates.length - 1)) * 1.6 - 0.8 : 0;
+    hp.connect(d).connect(pan).connect(output);
+    return lfo;
+  });
+  return { input, output, nodes: lfos };
+}

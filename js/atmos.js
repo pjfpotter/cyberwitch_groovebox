@@ -9,6 +9,7 @@
 //   onStep / onTempo — optional, for clock-driven sounds
 
 import { hold, lfoRate } from './util.js';
+import { chorus } from './fx.js';
 
 const A2 = 110; // chord voicings are semitones above A2
 const PENTA = [0, 3, 5, 7, 10];
@@ -27,7 +28,7 @@ export const ATMOS_PADS = [
   // Rows 3–4: layers, any combination.
   { label: 'SUB', layer: 'sub' },
   { label: 'DRNE', layer: 'drone' },
-  { label: 'WIND', layer: 'wind' },
+  { label: 'STRG', layer: 'strings' },
   { label: 'METL', layer: 'metal' },
   { label: 'SWEP', layer: 'sweep' },
   { label: 'CHOI', layer: 'choir' },
@@ -43,6 +44,7 @@ export class Atmos {
     this.bpm = 80;
     this.sounds = new Map(); // 'chord' or layer name → sound
     this.onAutoOff = null;   // called with a layer name when a sound ends by itself (RISE)
+    this.lastChord = ATMOS_PADS[0].chord; // STRINGS follow the chord pads
 
     this.bus = ctx.createGain();
     this.bus.gain.value = 0.8;
@@ -88,7 +90,11 @@ export class Atmos {
   // semis = chord voicing, or null to stop the chord.
   chord(semis) {
     this._stop('chord');
-    if (semis) this._start('chord', this._pad(semis));
+    if (semis) {
+      this._start('chord', this._pad(semis));
+      this.lastChord = semis;
+      for (const s of this.sounds.values()) s.onChord?.(semis);
+    }
   }
 
   layer(name, on) {
@@ -197,17 +203,21 @@ export class Atmos {
     return { out, nodes, release: 2.5, holdParams: [{ param: f.frequency, rest: 700, open: 5000 }], lfoTargets: [f.detune] };
   }
 
-  // SUB: deep sine on A1 with a soft triangle an octave up.
+  // SUB: deep A1 sine, plus a saturated copy whose harmonics let small speakers
+  // (and ears) hear the note. Holding opens up the grit.
   _sub() {
-    const f = this._filter('lowpass', 220);
-    const out = this._amp(0.14, 2);
+    const out = this._amp(0.1, 2);
     const s = this._osc('sine', 55);
-    const t = this._osc('triangle', 110);
-    const tg = this.ctx.createGain();
-    tg.gain.value = 0.4;
+    const drive = this.ctx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 1023) * 2 - 1) * 4);
+    drive.curve = curve;
+    const f = this._filter('lowpass', 420, 1.5);
+    const grit = this.ctx.createGain();
+    grit.gain.value = 0.55;
     s.connect(out);
-    t.connect(tg).connect(f).connect(out);
-    return { out, nodes: [s, t], release: 3, holdParams: [{ param: f.frequency, rest: 220, open: 1400 }], lfoTargets: [f.detune] };
+    s.connect(drive).connect(f).connect(grit).connect(out);
+    return { out, nodes: [s], release: 3, holdParams: [{ param: f.frequency, rest: 420, open: 2400 }], lfoTargets: [f.detune] };
   }
 
   // DRONE: root and fifth on beating saws, dark and resonant.
@@ -220,17 +230,36 @@ export class Atmos {
     return { out, nodes, release: 4, holdParams: [{ param: f.frequency, rest: 320, open: 3200 }], lfoTargets: [f.detune] };
   }
 
-  // WIND: noise through a slowly wandering bandpass.
-  _wind() {
-    const n = this._noiseSrc();
-    const f = this._filter('bandpass', 700, 3);
-    const out = this._amp(0.6, 2.5);
-    const wander = this._osc('sine', 0.05);
-    const wd = this.ctx.createGain();
-    wd.gain.value = 1200;
-    wander.connect(wd).connect(f.detune);
-    n.connect(f).connect(out);
-    return { out, nodes: [n, wander], release: 3, holdParams: [{ param: f.frequency, rest: 700, open: 3800 }], lfoTargets: [f.detune] };
+  // STRINGS: an 80s string machine. Plays the current chord (or the last one)
+  // an octave up, through an ensemble chorus; follows the chord pads as you change them.
+  _strings() {
+    const hp = this._filter('highpass', 250);
+    const f = this._filter('lowpass', 2800, 0.5);
+    const out = this._amp(0.07, 1.5);
+    const ens = chorus(this.ctx, { rates: [0.55, 0.9, 1.35], depth: 0.003, delay: 0.01, highpass: 0 });
+    const dry = this.ctx.createGain();
+    dry.gain.value = 0.5;
+    const voices = this.lastChord.map((st) => [-7, 7].map((det) => {
+      const o = this._osc('sawtooth', hz(st + 12), det);
+      o.connect(hp);
+      return o;
+    }));
+    hp.connect(f);
+    f.connect(ens.input);
+    f.connect(dry).connect(out);
+    ens.output.connect(out);
+    return {
+      out, nodes: [...voices.flat(), ...ens.nodes], release: 2.5,
+      holdParams: [{ param: f.frequency, rest: 2800, open: 7500 }],
+      lfoTargets: [f.detune],
+      onChord: (semis) => {
+        const now = this.ctx.currentTime;
+        semis.forEach((st, i) => voices[i]?.forEach((o) => {
+          hold(o.frequency, now);
+          o.frequency.setTargetAtTime(hz(st + 12), now, 0.03);
+        }));
+      },
+    };
   }
 
   // METAL: FM tones at inharmonic ratios — cold, ringing, Terminator-ish.

@@ -41,16 +41,17 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
     single amen hits, each starting exactly on its 16th (P1–P10, HALF, FILL).
   - **MACHINE:** synthesised 80s drum machine (8 patterns, 8 free pads).
   - Loops switch on the next bar.
-- **Bass:** 16 scale notes, mono synth with glide, saw + filter.
+- **Bass:** 16 scale notes, mono synth with glide through a Moog-style ladder
+  filter (AudioWorklet); four patches on side button H: BRASS, PLUCK, REESE, FM.
 - **Atmos:** top 8 pads are chords (Am C Dm Em F G Asus E, one at a time,
-  detuned-saw brass pad); bottom 8 are stackable layers: SUB, DRONE, WIND,
-  METAL, SWEEP (auto filter sweep), CHOIR (vowel pad), BELLS (random notes in
+  detuned-saw brass pad); bottom 8 are stackable layers: SUB, DRONE,
+  STRINGS (follows the chord), METAL, SWEEP (auto filter sweep), CHOIR (vowel pad), BELLS (random notes in
   key), RISE (4-bar noise riser). Press = on, hold = sweep open, tap = off.
 - **Lead:** Gunship-style arpeggiator — a steady 16th pulse; pads change the
   chord under it.
 - **Round buttons:** top 1–4: play/stop, tempo −/+, drum bank (5–8 free:
-  key/scale later). Side: A atmos LFO, B atmos all off, G bass LFO
-  (LFOs cycle off → slow → fast).
+  key/scale later). Side: A atmos LFO, B atmos all off, G bass LFO,
+  H bass patch (LFOs cycle off → slow → fast).
 - **Shared effects:** hall reverb and a tempo-synced dotted-8th echo.
 
 ## Milestones
@@ -59,7 +60,8 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
       lights up. **Decided:** pads play live.
 - [x] **v0.1 — jam-ready 🎯:** drums (16 loops: amen + re-edits + drum
       machine) and bass, play/stop, tempo, on-screen grid.
-- [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO. *(built — needs a listen)*
+- [ ] **v0.2:** atmos quadrant, hold gesture, slow LFO. *(round 2: new bass synth + patches, SUB
+      fixed, WIND → STRINGS — needs a listen)*
 - [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four quadrants.
 - [ ] **Share it:** live GitHub Pages link — whenever you're ready (not blocking
       any milestone).
@@ -77,3 +79,4 @@ New ideas go here, not into the current milestone.
 - Dedicated finger-drumming mode
 - Gated reverb
 - Support for the newer RGB Launchpad (Mini MK3)
+- Port a real open-source synth to the browser (e.g. OB-Xd or Dexed as WebAssembly)

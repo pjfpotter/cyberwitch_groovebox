@@ -20,6 +20,12 @@ Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
 
 ## Troubleshooting
 
+- **"The browser couldn't start MIDI (InvalidStateError)":** you're almost
+  certainly running the **snap** version of Chromium (check with
+  `snap list chromium`), which can't reach MIDI devices. Try
+  `sudo snap connect chromium:alsa` and restart Chromium; if that doesn't fix
+  it, install a non-snap browser such as Google Chrome's `.deb` from
+  google.com/chrome.
 - **"No MIDI devices found":** check Linux can see the Launchpad with
   `amidi -l` (from the `alsa-utils` package). If it's listed there but not in
   the browser, Chromium may be a snap without MIDI access;

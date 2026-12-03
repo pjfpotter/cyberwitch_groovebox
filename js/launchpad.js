@@ -68,7 +68,10 @@ export class Launchpad {
     try {
       this.access = await navigator.requestMIDIAccess({ sysex: false });
     } catch (err) {
-      this.onStatus(`MIDI permission refused (${err.name})`, false);
+      this.onStatus(err.name === 'NotAllowedError'
+        ? 'MIDI permission refused — allow it via the icon in the address bar, then reload'
+        : `The browser couldn't start MIDI (${err.name}). On Ubuntu this usually means `
+          + 'snap Chromium, which is sandboxed away from MIDI devices — see the README', false);
       return;
     }
     this.access.onstatechange = () => this.scan();

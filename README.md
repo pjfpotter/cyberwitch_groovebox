@@ -32,7 +32,7 @@ Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
   `amidi -l` (from the `alsa-utils` package). If it's listed there but not in
   the browser, Chromium may be a snap without MIDI access;
   `snap connections chromium` shows what it's allowed to reach.
-- **No sound from drum pads, only blips:** the amen file didn't load. Make sure
+- **Drums silent, "Couldn't load samples/amen.wav":** make sure
   you opened the `localhost` address, not the `index.html` file directly.
 
 ## Files

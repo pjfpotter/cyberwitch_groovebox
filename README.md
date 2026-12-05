@@ -28,6 +28,11 @@ Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
 
 ## Troubleshooting
 
+- **Page shows the title but no grid, or new features are missing after a
+  `git pull`:** Chrome is mixing new files with stale cached ones. Press
+  **Ctrl+Shift+R** (or, with DevTools open, right-click reload → "Empty cache
+  and hard reload"). Running `python3 serve.py` instead of `http.server`
+  prevents it.
 - **"The browser couldn't start MIDI (InvalidStateError)":** you're almost
   certainly running the **snap** version of Chromium (check with
   `snap list chromium`), which can't reach MIDI devices. Try

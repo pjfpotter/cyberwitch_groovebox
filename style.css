@@ -225,3 +225,13 @@ kbd {
   background: var(--pad);
 }
 .help ul ul { margin-top: 0.3rem; }
+
+/* Shown only if the app's code fails to start */
+.load-error {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #ff4d6d;
+  border-radius: 8px;
+  background: rgb(255 77 109 / 0.12);
+  color: #ffb3c1;
+}

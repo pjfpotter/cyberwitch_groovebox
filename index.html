@@ -6,6 +6,16 @@
   <title>Cyberwitch Groovebox</title>
   <meta name="description" content="A browser groovebox for the Launchpad Mini: slowed amen, dark synth bass, atmospheres and an arpeggiator.">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // If the app's code fails to start (usually a mix of new and stale cached
+    // files after an update), say so on the page instead of showing nothing.
+    addEventListener('error', (e) => {
+      const el = document.getElementById('load-error');
+      if (window.groovebox || !el) return;
+      el.hidden = false;
+      el.textContent = `Couldn't start: ${e.message}. Press Ctrl+Shift+R to reload without the browser's cache (see README, Troubleshooting).`;
+    });
+  </script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -13,6 +23,8 @@
     <h1>Cyberwitch Groovebox</h1>
     <p class="version">v0.3</p>
   </header>
+
+  <p id="load-error" class="load-error" role="alert" hidden></p>
 
   <main>
     <section class="device-wrap">

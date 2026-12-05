@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cyberwitch Groovebox</title>
+  <meta name="description" content="A browser groovebox for the Launchpad Mini: slowed amen, dark synth bass, atmospheres and an arpeggiator.">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // If the app's code fails to start (usually a mix of new and stale cached
+    // files after an update), say so on the page instead of showing nothing.
+    addEventListener('error', (e) => {
+      const el = document.getElementById('load-error');
+      if (window.groovebox || !el) return;
+      el.hidden = false;
+      el.textContent = `Couldn't start: ${e.message}. Press Ctrl+Shift+R to reload without the browser's cache (see README, Troubleshooting).`;
+    });
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Cyberwitch Groovebox</h1>
+    <p class="version">v0.3</p>
+  </header>
+
+  <p id="load-error" class="load-error" role="alert" hidden></p>
+
+  <main>
+    <section class="device-wrap">
+      <div id="device" class="device" aria-label="Launchpad"></div>
+      <button id="start" class="start" type="button">Start</button>
+    </section>
+
+    <section class="panel">
+      <div class="transport">
+        <div><span class="big" id="bpm">80</span><span class="unit">BPM</span></div>
+        <div><span class="big" id="position">—</span><span class="unit">bar.beat</span></div>
+        <div><span class="big small" id="loop">off</span><span class="unit">loop · bank <span id="bank">AMEN</span></span></div>
+      </div>
+
+      <dl class="status">
+        <dt>Launchpad</dt><dd id="status-midi">Press Start to connect</dd>
+        <dt>Amen</dt><dd id="status-amen">Not loaded</dd>
+        <dt>Lead</dt><dd id="status-lead">off</dd>
+        <dt>Bass patch</dt><dd id="bass-patch">BRASS</dd>
+        <dt>Bass pattern</dt><dd id="bass-pattern">off (live)</dd>
+        <dt>Latency</dt><dd id="status-latency">—</dd>
+      </dl>
+
+      <div class="help">
+        <h2>Play</h2>
+        <ul>
+          <li><b>Drums</b> (bottom-left): 16 loops per bank. Press one and it starts on the next bar; press another to switch; press the playing one to stop. Starts the clock if it's stopped. Round button <b>B</b> flips the bank.
+            <ul>
+              <li><span class="swatch loops"></span><b>AMEN bank:</b> the break as recorded (FULL, BAR1/3/4), then chopped patterns P1–P10 (the ten templates from Five Dot Loft's amen-chopping video), HALF-time and FILL.</li>
+              <li><span class="swatch drums"></span><b>MACHINE bank:</b> synthesised 80s drums: PULS, GATE, SLOW, DRIV, CLNK, 332, AMBI, BRKS.</li>
+            </ul>
+          </li>
+          <li><b>Atmos</b> (top-left): <span class="swatch loops"></span>top two rows are <b>chords</b> (one at a time), <span class="swatch drums"></span>bottom two are <b>layers</b> you can stack: SUB, DRONE, STRINGS (string machine that follows the chord pads), METAL, SWEEP, CHOIR, BELLS, RISE (builds for 4 bars, then stops).
+            Press to start. <b>Hold to sweep it open</b>: the longer you hold, the further it goes; let go and it eases back. Tap a playing pad to stop it.</li>
+          <li><b>Lead</b> (top-right): an arpeggiator with a steady pulse; the chords change underneath it.
+            <ul>
+              <li><span class="swatch bass"></span><b>Top two rows: chords</b> (the same as atmos). Press one and the arp plays it, starting the clock if needed; press another to change chord without breaking the pulse; tap the playing one to stop. Hold to brighten it. While the arp runs, the atmos chord pads steer it too, so one press changes pad and arp together.</li>
+              <li><span class="swatch drums"></span><b>Row 3: patterns:</b> UP, UPDN (up and down), PEDL (the root between every note), SKIP (1 3 2 4 3 5…).</li>
+              <li><span class="swatch loops"></span><b>Row 4: settings:</b> 16TH/8TH speed, OCT1–3 range, SHRT/LONG notes, ECHO on/off.</li>
+              <li>Side button <b>C</b> lead LFO, <b>D</b> lead patch: <b>GHOST</b> (detuned saws), <b>JUNO</b> (pulse pluck), <b>GLASS</b> (FM chime), <b>SOFT</b>.</li>
+            </ul>
+          </li>
+          <li><span class="swatch bass"></span><b>Bass</b>: A minor, lowest note bottom-left. Brighter pads are the A notes. Hold one pad and press another to glide. Long-held notes slowly brighten. Side button <b>H</b> switches the patch: <b>BRASS</b> (Fiedel), <b>PLUCK</b> (Gunship/Juno), <b>REESE</b> (dark, beating), <b>FM</b> (80s digital).
+            <ul><li><b>Bass patterns:</b> side button <b>F</b> cycles off → 8THS, 16TH, OCTV, GALP, 332, OFFB, RIFF, DARK. With one on, press a bass pad and the pattern plays from that note on the clock and keeps going; press other pads to move it, tap the playing pad to stop.</li></ul></li>
+          <li><b>Side buttons:</b> A atmos LFO · B all atmos off · C lead LFO · D lead patch · F bass pattern · G bass LFO · H bass patch. LFOs cycle off → slow → fast and keep sounds moving on their own.</li>
+          <li><b>Round buttons:</b> ▶ play/stop · − / + tempo (60–140) · B drum bank. The break slows down and drops in pitch with the tempo, like a record.</li>
+        </ul>
+        <h2>Keyboard</h2>
+        <p><kbd>1</kbd>–<kbd>8</kbd>, <kbd>Q</kbd>–<kbd>I</kbd>, <kbd>A</kbd>–<kbd>K</kbd>, <kbd>Z</kbd>–<kbd>,</kbd> are the bottom half of the grid.
+          <kbd>Space</kbd> play/stop, <kbd>↑</kbd>/<kbd>↓</kbd> tempo, <kbd>Enter</kbd> drum bank, <kbd>P</kbd> bass pattern, <kbd>O</kbd> bass patch.</p>
+        <p class="note">Needs Chrome or Chromium for the Launchpad (Web MIDI). Use wired speakers or headphones: Bluetooth adds too much delay.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

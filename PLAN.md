@@ -67,8 +67,8 @@ Terminator-style brass and drones, Gunship-style leads — over a slowed amen.
       machine) and bass, play/stop, tempo, on-screen grid.
 - [x] **v0.2:** atmos quadrant, hold gesture, slow LFOs; new bass synth (ladder
       filter, 4 patches) and bass pattern generator.
-- [ ] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four
-      quadrants. *(built — needs a listen)*
+- [x] **v0.3:** lead quadrant with Gunship-style arpeggiator → all four
+      quadrants. **The instrument is complete.** 🎉
 - [ ] **Share it:** live GitHub Pages link — whenever you're ready (not blocking
       any milestone).
 

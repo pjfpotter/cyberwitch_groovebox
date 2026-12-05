@@ -13,11 +13,15 @@ The page explains the controls; it also works with mouse and keyboard.
 ## Running it
 
 It needs a local web server (browsers won't load the audio files or JS modules
-from a plain `file://` page). Python's built-in one is fine:
+from a plain `file://` page). From the project folder:
 
 ```bash
-python3 -m http.server 8000
+python3 serve.py
 ```
+
+(`serve.py` is Python's built-in server with browser caching turned off, so a
+`git pull` always shows up on the next reload. `python3 -m http.server 8000`
+also works, but then press **Ctrl+Shift+R** after pulling.)
 
 Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
 **Start**, and allow MIDI access when asked.
@@ -40,6 +44,7 @@ Then open <http://localhost:8000> in **Chromium**, plug in the Launchpad, click
 ## Files
 
 - `index.html`, `style.css` — the page
+- `serve.py` — local web server with caching off
 - `js/main.js` — layout, controls, LEDs
 - `js/patterns.js` — the drum patterns, two banks of 16 (plain data: edit to make your own)
 - `js/amen.js` — measured bar and hit positions in the amen recording
